@@ -251,10 +251,7 @@ function CariAbsen({ a }) {
             </div>
 
             {!dq.trim() ? (
-                <Kosong>
-                    Ketik minimal sebagian nama jemaat atau nama kepala keluarga.
-                    <div className="mt-2 text-xs">{a.members.length} jemaat dalam daftar</div>
-                </Kosong>
+                <DaftarScroll a={a} hadir={hadir} onToggle={toggle} />
             ) : !groups.length ? (
                 <Kosong>
                     Tidak ditemukan. Bila tamu, gunakan <b>Catat tamu</b> di bawah.
@@ -310,7 +307,94 @@ function CariAbsen({ a }) {
     );
 }
 
-function BarisJemaat({ m, on, lain, bold, onClick }) {
+/**
+ * Saat kolom cari kosong: semua jemaat per huruf, bisa di-scroll. Default hanya yang belum hadir;
+ * yang baru diketuk tetap tampil (hijau) agar daftar tidak meloncat dan mudah diurungkan.
+ */
+function DaftarScroll({ a, hadir, onToggle }) {
+    const [mode, setMode] = useState(() => store.get('absen-list-mode', 'belum'));
+    const [wilayah, setWilayah] = useState('');
+    const [keep, setKeep] = useState(() => new Set());
+    const gantiMode = (m) => (store.set('absen-list-mode', m), setMode(m), setKeep(new Set()));
+
+    const sorted = useMemo(() => a.members.slice().sort((x, y) => x.n.localeCompare(y.n)), [a.members]);
+    const regions = useMemo(() => [...new Set(a.members.map((m) => m.r).filter(Boolean))].sort(), [a.members]);
+    const belumCount = useMemo(() => a.members.filter((m) => !hadir(m.id)).length, [a.members, a.present, a.hadirDiLain]);
+
+    const sections = useMemo(() => {
+        const map = new Map();
+        sorted.forEach((m) => {
+            if (wilayah && m.r !== wilayah) return;
+            if (mode === 'belum' && hadir(m.id) && !keep.has(m.id)) return;
+            const h = norm(m.n).charAt(0).toUpperCase();
+            const L = h >= 'A' && h <= 'Z' ? h : '#';
+            (map.get(L) ?? map.set(L, []).get(L)).push(m);
+        });
+        return [...map.entries()];
+    }, [sorted, wilayah, mode, keep, a.present, a.hadirDiLain]);
+    const shown = sections.reduce((t, [, l]) => t + l.length, 0);
+
+    const ketuk = (m) => {
+        if (mode === 'belum') setKeep((s) => new Set(s).add(m.id));
+        onToggle(m);
+    };
+    const loncat = (L) => document.getElementById('huruf-' + L)?.scrollIntoView({ block: 'start' });
+    const chip = (on) => cx('rounded-full px-3 py-1.5 text-sm font-medium', on ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-300');
+
+    return (
+        <div className="pr-6">
+            <div className="flex flex-wrap items-center gap-2">
+                <button className={chip(mode === 'belum')} onClick={() => gantiMode('belum')}>
+                    Belum hadir ({belumCount})
+                </button>
+                <button className={chip(mode === 'semua')} onClick={() => gantiMode('semua')}>
+                    Semua ({a.members.length})
+                </button>
+                {regions.length > 1 && (
+                    <select value={wilayah} onChange={(e) => setWilayah(e.target.value)} className="min-w-0 flex-1 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">
+                        <option value="">Semua wilayah</option>
+                        {regions.map((r) => (
+                            <option key={r}>{r}</option>
+                        ))}
+                    </select>
+                )}
+            </div>
+            <p className="mt-2 text-xs text-slate-500">Ketuk nama untuk absen, atau ketik di kolom cari. {wilayah && `${shown} jemaat di ${wilayah}.`}</p>
+
+            {!shown ? (
+                <Kosong>{mode === 'belum' ? 'Semua jemaat sudah tercatat hadir.' : 'Tidak ada jemaat.'}</Kosong>
+            ) : (
+                sections.map(([L, list]) => (
+                    <section
+                        key={L}
+                        id={'huruf-' + L}
+                        className="mt-3 scroll-mt-[calc(var(--hdr,64px)+64px)] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200"
+                        style={{ contentVisibility: 'auto', containIntrinsicSize: `auto ${list.length * 57 + 36}px` }}
+                    >
+                        <div className="bg-slate-50 px-4 py-1.5 text-sm font-bold text-slate-500">{L}</div>
+                        <div className="divide-y divide-slate-100">
+                            {list.map((m) => (
+                                <BarisJemaat key={m.id} m={m} sub on={a.present.has(m.id)} lain={a.present.has(m.id) ? null : a.hadirDiLain.get(m.id)} onClick={() => ketuk(m)} />
+                            ))}
+                        </div>
+                    </section>
+                ))
+            )}
+
+            {sections.length > 3 && (
+                <nav className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-0 top-[calc(var(--hdr,64px)+64px)] z-20 flex w-6 flex-col items-center justify-center" aria-label="Loncat ke huruf">
+                    {sections.map(([L]) => (
+                        <button key={L} onClick={() => loncat(L)} className="w-6 flex-1 text-[11px] font-bold leading-none text-indigo-600 active:bg-indigo-100" style={{ maxHeight: 24 }}>
+                            {L}
+                        </button>
+                    ))}
+                </nav>
+            )}
+        </div>
+    );
+}
+
+function BarisJemaat({ m, on, lain, bold, sub, onClick }) {
     return (
         <button onClick={onClick} className={cx('flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-slate-100', on && 'bg-green-50', lain && 'bg-sky-50')}>
             <span
@@ -325,6 +409,13 @@ function BarisJemaat({ m, on, lain, bold, onClick }) {
                 {m.n}
                 {m.a && <span className="font-normal text-slate-500"> ({m.a})</span>}
                 {m.p && <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-500">pasif</span>}
+                {sub && (m.fh || m.r) && (
+                    <span className="block truncate text-xs font-normal text-slate-500">
+                        {m.fh && m.fh !== m.n ? `Kel. ${m.fh}` : ''}
+                        {m.fh && m.fh !== m.n && m.r ? ' · ' : ''}
+                        {m.r}
+                    </span>
+                )}
             </span>
             <span className={cx('shrink-0 text-sm font-semibold', on ? 'text-green-700' : lain ? 'text-sky-700' : 'text-indigo-600')}>
                 {on ? 'Hadir' : lain ? `Hadir · ${lain}` : 'Absen'}
