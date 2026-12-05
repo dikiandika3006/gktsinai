@@ -87,6 +87,14 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
                         Column {
                             Text("Absensi Ibadah", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(profile?.church.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .85f))
+                            // Penanda server: online (hosting) atau lokal (laptop), supaya tidak tertukar.
+                            val online = vm.store.server.contains("cattleyaapp.com")
+                            Text(
+                                if (online) "Server online" else "Server LOKAL: " + vm.store.server.substringAfter("://"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (online) Color.White.copy(alpha = .7f) else Color(0xFFFFD54F),
+                                fontWeight = if (online) FontWeight.Normal else FontWeight.Bold,
+                            )
                         }
                     }
                 },
