@@ -28,3 +28,12 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /dataasli
+
+# Proyek Android
+/android/.gradle
+/android/.kotlin
+/android/.idea
+/android/build
+/android/app/build
+/android/local.properties
+/android/*.apk

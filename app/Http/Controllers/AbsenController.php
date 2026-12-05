@@ -6,6 +6,7 @@ use App\Models\ActivitySession;
 use App\Models\ActivityType;
 use App\Models\Attendance;
 use App\Models\Member;
+use App\Models\User;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use Illuminate\Http\Request;
@@ -15,14 +16,14 @@ use Illuminate\Validation\Rule;
 /** KH-03 / KH-05: absensi dari HP petugas. */
 class AbsenController extends Controller
 {
-    private function authorizeStaff(): void
+    protected function authorizeStaff(): void
     {
         abort_unless(auth()->user()?->kelolaKehadiran(), 403, 'Anda tidak memiliki akses absensi.');
     }
 
-    private function allowedTypes()
+    protected function allowedTypes(?User $u = null)
     {
-        $u = auth()->user();
+        $u ??= auth()->user();
 
         return ActivityType::query()->where('is_active', true)
             ->when($u->hasRole('koordinator_komisi') && ! $u->peran('super_admin', 'sekretariat', 'penyambut'),
@@ -30,7 +31,7 @@ class AbsenController extends Controller
             ->orderByDesc('is_general_worship')->orderBy('name')->get();
     }
 
-    private function authorizeSession(ActivitySession $session): void
+    protected function authorizeSession(ActivitySession $session): void
     {
         $this->authorizeStaff();
         abort_unless($this->allowedTypes()->contains('id', $session->activity_type_id), 403);
@@ -63,28 +64,7 @@ class AbsenController extends Controller
     /** Buka (atau buat otomatis) sesi untuk ibadah + tanggal (+ kebaktian KU I/KU II/Gabungan). */
     public function open(Request $request)
     {
-        $this->authorizeStaff();
-        $data = $request->validate([
-            'activity_type_id' => 'required|integer|exists:activity_types,id',
-            'date' => 'required|date',
-            'kebaktian' => ['nullable', 'string', Rule::in(array_keys(config('sij.kebaktian', [])))],
-        ]);
-        $type = $this->allowedTypes()->firstWhere('id', (int) $data['activity_type_id']);
-        abort_unless($type, 403);
-        $kebaktian = $type->is_general_worship ? ($data['kebaktian'] ?? null) : null;
-        [$mulai, $selesai] = $kebaktian ? config("sij.kebaktian.{$kebaktian}") : ['07:00', '09:00'];
-
-        $session = ActivitySession::query()->where('activity_type_id', $type->id)->whereDate('date', $data['date'])
-            ->when($kebaktian, fn ($q) => $q->where('kebaktian', $kebaktian), fn ($q) => $q->whereNull('kebaktian'))
-            ->orderBy('id')->first()
-            ?? ActivitySession::create([
-                'activity_type_id' => $type->id,
-                'date' => $data['date'],
-                'kebaktian' => $kebaktian,
-                'start_time' => $mulai,
-                'end_time' => $selesai,
-                'location' => 'Gedung Gereja',
-            ]);
+        $session = $this->bukaSesi($request);
 
         return response()->json([
             'id' => $session->id,
@@ -97,6 +77,33 @@ class AbsenController extends Controller
             'qr_url' => route('sessions.qr', $session),
             'guest_url' => route('tamu.create', ['sesi' => $session->qr_token]),
         ]);
+    }
+
+    /** Dipakai juga oleh API aplikasi Android. */
+    protected function bukaSesi(Request $request): ActivitySession
+    {
+        $this->authorizeStaff();
+        $data = $request->validate([
+            'activity_type_id' => 'required|integer|exists:activity_types,id',
+            'date' => 'required|date',
+            'kebaktian' => ['nullable', 'string', Rule::in(array_keys(config('sij.kebaktian', [])))],
+        ]);
+        $type = $this->allowedTypes()->firstWhere('id', (int) $data['activity_type_id']);
+        abort_unless($type, 403);
+        $kebaktian = $type->is_general_worship ? ($data['kebaktian'] ?? null) : null;
+        [$mulai, $selesai] = $kebaktian ? config("sij.kebaktian.{$kebaktian}") : ['07:00', '09:00'];
+
+        return ActivitySession::query()->where('activity_type_id', $type->id)->whereDate('date', $data['date'])
+            ->when($kebaktian, fn ($q) => $q->where('kebaktian', $kebaktian), fn ($q) => $q->whereNull('kebaktian'))
+            ->orderBy('id')->first()
+            ?? ActivitySession::create([
+                'activity_type_id' => $type->id,
+                'date' => $data['date'],
+                'kebaktian' => $kebaktian,
+                'start_time' => $mulai,
+                'end_time' => $selesai,
+                'location' => 'Gedung Gereja',
+            ]);
     }
 
     public function logout(Request $request)
@@ -144,7 +151,7 @@ class AbsenController extends Controller
      * Kehadiran kebaktian lain (KU I / KU II / Gabungan) pada ibadah & tanggal yang sama:
      * ditampilkan di daftar hadir, dan jemaat yang sudah hadir di sana tidak diabsen dua kali.
      */
-    private function otherKebaktian(ActivitySession $session): array
+    protected function otherKebaktian(ActivitySession $session): array
     {
         if (! $session->kebaktian) {
             return [];
