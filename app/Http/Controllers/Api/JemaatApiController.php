@@ -65,11 +65,15 @@ class JemaatApiController extends Controller
         abort_unless(HakAkses::boleh('laporan-kehadiran', HakAkses::LIHAT, $request->user()), 403, 'Anda tidak memiliki akses laporan kehadiran.');
     }
 
-    /** Sesi Ibadah Umum (KU I, KU II, Gabungan) dalam periode. */
-    private function sesiUmum(string $dari, string $sampai)
+    /**
+     * Sesi Ibadah Umum (KU I, KU II, Gabungan) dalam periode yang benar-benar terlaksana:
+     * sesi kosong (tanpa kehadiran dan tanpa jumlah manual, mis. dibuka saat uji coba) tidak dihitung.
+     */
+    public static function sesiUmum(string $dari, string $sampai)
     {
         return ActivitySession::query()->whereBetween('date', [$dari, $sampai])
-            ->whereHas('activityType', fn ($q) => $q->where('is_general_worship', true));
+            ->whereHas('activityType', fn ($q) => $q->where('is_general_worship', true))
+            ->where(fn ($q) => $q->whereNotNull('manual_count')->orWhereHas('attendances'));
     }
 
     /**
@@ -203,10 +207,9 @@ class JemaatApiController extends Controller
             ->orderByDesc('activity_sessions.date')->orderByDesc('attendances.checked_in_at')->limit(100)
             ->get(['activity_sessions.date', 'activity_sessions.kebaktian', 'activity_types.name as ibadah', 'attendances.checked_in_at']);
 
-        // Ringkasan 3 bulan: hari Ibadah Umum yang dihadiri dari semua hari Ibadah Umum.
+        // Ringkasan 3 bulan: Minggu Ibadah Umum yang dihadiri dari semua Minggu Ibadah Umum yang terlaksana.
         $batas = today()->subMonths(3);
-        $umum = ActivitySession::query()->whereBetween('date', [$batas, today()])
-            ->whereHas('activityType', fn ($q) => $q->where('is_general_worship', true));
+        $umum = self::sesiUmum($batas->toDateString(), today()->toDateString());
         $hariUmum = (clone $umum)->distinct()->count('date');
         $hariHadir = Attendance::where('member_id', $member->id)->whereIn('activity_session_id', (clone $umum)->select('id'))
             ->join('activity_sessions', 'activity_sessions.id', '=', 'attendances.activity_session_id')

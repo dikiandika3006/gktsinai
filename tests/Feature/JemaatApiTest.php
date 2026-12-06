@@ -56,6 +56,8 @@ class JemaatApiTest extends TestCase
         $this->postJson('/api/sesi/'.$sesi($m1, 'KU II').'/sync', ['items' => [['member_id' => $b->id]]], $h)->assertOk();
         $this->postJson('/api/sesi/'.$sesi($m2, 'KU I').'/sync', ['items' => [['member_id' => $a->id]]], $h)->assertOk();
         $sesi($m2, 'KU II');
+        // Sesi kosong di hari biasa (mis. uji coba) tidak dihitung sebagai Minggu ibadah.
+        $sesi($m1->copy()->addDays(3), 'KU I');
 
         $periode = 'dari='.$m1->toDateString().'&sampai='.$m2->toDateString();
         $lap = $this->getJson('/api/laporan?'.$periode, $h)->assertOk()->json();
