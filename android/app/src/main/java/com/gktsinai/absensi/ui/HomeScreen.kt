@@ -80,6 +80,14 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
         return
     }
     UpdatePrompt(vm) { showAbout = true }
+    // Ada versi baru di server: ikon Info jadi merah (diperiksa setiap layar ini dibuka, hanya versi release).
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var adaUpdate by androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!com.gktsinai.absensi.BuildConfig.DEBUG) {
+            adaUpdate = runCatching { com.gktsinai.absensi.data.Updater(ctx.applicationContext, vm.store).check().available }.getOrDefault(false)
+        }
+    }
 
     Scaffold(
         snackbarHost = snackbar,
@@ -107,7 +115,13 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
                 },
                 actions = {
                     IconButton(onClick = { vm.refreshProfile() }) { Icon(Icons.Filled.Refresh, "Perbarui") }
-                    IconButton(onClick = { showAbout = true }) { Icon(Icons.Filled.Info, "Tentang & update aplikasi") }
+                    IconButton(onClick = { showAbout = true }) {
+                        Box {
+                            Icon(Icons.Filled.Info, if (adaUpdate) "Ada versi baru" else "Tentang & update aplikasi",
+                                tint = if (adaUpdate) Color(0xFFFF5252) else Color.White)
+                            if (adaUpdate) Box(Modifier.align(Alignment.TopEnd).size(9.dp).clip(CircleShape).background(Color(0xFFFF1744)))
+                        }
+                    }
                     IconButton(onClick = { askLogout = true }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Keluar") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
