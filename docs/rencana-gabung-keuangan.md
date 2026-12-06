@@ -1,6 +1,6 @@
 # Rencana Penggabungan Aplikasi Keuangan (gkt) ke gktsinai
 
-Status: **analisa / rencana**. Belum ada kode yang diubah. Dibuat 6 Desember 2026 dan memperbarui rencana yang disepakati 10 November 2026.
+Status: **rencana disetujui** (keputusan user 6 Desember 2026, lihat bagian 7). Pengerjaan mulai dari Tahap 0.
 
 ## 1. Tujuan
 
@@ -39,55 +39,64 @@ Status: **analisa / rencana**. Belum ada kode yang diubah. Dibuat 6 Desember 202
 | B. Tulis ulang Keuangan di Filament | Semua layar dibuat ulang sebagai resource Filament. | Pekerjaannya sangat besar dan rawan selisih angka. **Ditolak.** |
 | C. Dua aplikasi + login bersama (SSO) | Kode dan DB tetap terpisah. | Tidak memenuhi syarat "1 source". **Ditolak.** |
 
-## 4. Desain hak akses (inti permintaan)
+## 4. Desain hak akses: satu peran (disepakati 6 Desember 2026)
 
-- Tambahkan peran Spatie **`bendahara`** ke `Opsi::PERAN`, sehingga muncul di form Pengguna gktsinai.
-- Tambahkan kolom **`users.finance_role`** (nullable: `admin` / `bendahara` / `sekretariat` / `viewer`). Kolom ini dipakai oleh seluruh kode Keuangan sebagai pengganti `users.role` milik gkt, supaya matriks `role_permissions` dan `role_cash_accounts` tetap berjalan apa adanya.
-- **Aturan sinkron:** memberi peran Spatie `bendahara` otomatis mengisi `finance_role = bendahara`. `super_admin` otomatis dianggap `finance_role = admin`. Peran lain bisa diberi akses Keuangan secara manual lewat kolom "Akses Keuangan" di form Pengguna.
-- Menu **Keuangan** di sidebar `/admin` (dan tombolnya di dashboard) hanya tampil bagi user yang `finance_role`-nya terisi. Di dalam `/keuangan`, aturan gkt berlaku persis seperti sekarang.
-- Pertanyaan terbuka: apakah bendahara juga boleh **melihat data jemaat** (misalnya untuk menautkan pemberi persepuluhan)? Usulan: lihat nama dan kode saja, tanpa kontak.
+Tidak ada lagi peran terpisah untuk Keuangan. **Satu user punya satu peran Spatie di gktsinai**, dan peran Keuangan (dipakai `role_permissions` dan `role_cash_accounts` milik gkt) **diturunkan otomatis** dari peran itu:
+
+| Peran gktsinai | Peran Keuangan | Isi akses Keuangan (sesuai matriks gkt sekarang) |
+|---|---|---|
+| `super_admin` | `admin` | Semua |
+| **`bendahara`** (baru) | `bendahara` | Kelola kas, transaksi, kategori, anggaran, biaya rutin, persembahan, persepuluhan, pengajuan; lihat laporan |
+| `sekretariat` | `sekretariat` | Hanya **Kas Sekretariat**: pengajuan/LPJ, lihat persembahan & laporan sekretariat (seperti sekarang) |
+| `majelis`, `pendeta` | `viewer` | Lihat saja (usulan: sesuai user "Majelis (Viewer)" di gkt) |
+| peran lain | — | Tidak ada akses Keuangan |
+
+- Kalau user punya lebih dari satu peran, yang dipakai adalah peran Keuangan tertinggi (admin > bendahara > sekretariat > viewer).
+- Implementasinya `User::financeRole()`: dihitung dari peran Spatie, tanpa kolom baru. Matriks hak akses per modul tetap bisa diatur admin di menu Keuangan seperti sekarang.
+- **Bendahara bisa melihat data jemaat** di `/admin`, dengan akses lihat setara sekretariat (detail final mengikuti `HakAkses`).
+- **Ikon pintasan "Keuangan"** ada di banner dashboard `/admin` dan di sidebar. Ikon ini tampil untuk siapa pun yang punya peran Keuangan, dan paling menonjol untuk bendahara.
+- `/keuangan` adalah **dashboard sendiri** (tampilan SPA gkt), dengan tombol kembali ke Sistem Jemaat.
+- Keuangan **hanya di web** untuk saat ini. Versi Android dikembangkan setelah penggabungan selesai.
 
 ## 5. Tahapan
 
-Setiap tahap selesai sampai teruji dan aplikasi di produksi tetap jalan, baru lanjut ke tahap berikutnya. Selama Tahap 1–4, **gkt.cattleyaapp.com tetap menjadi tempat input resmi**.
+Selama Tahap 1–3, gkt.cattleyaapp.com tetap menjadi tempat input. Begitu Tahap 3 lolos uji, **pindah dilakukan segera** (Tahap 4), tanpa masa uji paralel yang panjang. Ini aman karena seluruh data disalin dan dicocokkan otomatis angka per angka sebelum gkt dikunci.
 
-### Tahap 1: Satu pengguna (kecil, hanya di gktsinai)
-- Migrasi `users.finance_role`, peran Spatie `bendahara`, kolom "Akses Keuangan" di form Pengguna, dan aturan sinkron di atas.
-- Perintah `keuangan:cocokkan-user`: membaca daftar user gkt (username, nama, peran) lalu menampilkan pasangannya di gktsinai. User yang belum ada dibuat otomatis (password acak, wajib reset).
-- Hasil: semua bendahara/admin gkt punya akun gktsinai dengan akses yang setara.
+### Tahap 0: Deploy otomatis (dikerjakan duluan, karena memudahkan semua tahap)
+- GitHub Actions di gktsinai, mengikuti pola gkt: setiap push ke `main` menjalankan **tes**, lalu **build** SPA Keuangan + `composer install --no-dev`, lalu push hasilnya ke branch `deploy`.
+- Langkah terakhir workflow: SSH ke Hostinger (kunci disimpan sebagai GitHub Secret), lalu `git pull` branch `deploy` → `php artisan migrate --force` → `optimize:clear`. Push ke `main` = otomatis online, dan kalau tes gagal, deploy dibatalkan.
+- `public/build` dan hasil build SPA tidak perlu di-commit lagi ke `main`.
+- Butuh dari user: menambah 1 secret (kunci SSH) di GitHub. Panduannya langkah demi langkah.
 
-### Tahap 2: Salin backend Keuangan (sedang, hanya-baca di produksi)
-- Salin model, enum, service, controller, request, resource, dan migrasi gkt ke `app/Keuangan/...` dan `database/migrations/keuangan/`, lalu sesuaikan namespace-nya.
-- `routes/keuangan.php` → `/api/keuangan/*` dengan middleware `auth:sanctum` (session) + `keuangan.role:`.
-- `User` gktsinai mendapat helper yang dipakai kode gkt (`financeRole()`, `canFinance($module, $level)`).
-- Port 27 file tes gkt dan jalankan di MySQL tes. **Semua tes gkt harus lolos tanpa mengubah ekspektasi angkanya.**
-- Selama transisi ada sakelar `KEUANGAN_READONLY=true`, sehingga semua endpoint tulis ditolak di produksi.
+### Tahap 1: Satu peran & pintasan (kecil, hanya di gktsinai)
+- Tambah peran Spatie `bendahara` (di `Opsi::PERAN` + migrasi data supaya perannya terbentuk di produksi) dan hak lihat jemaat di `HakAkses`.
+- `User::financeRole()` sesuai tabel di atas.
+- Ikon pintasan Keuangan di dashboard dan sidebar (sementara mengarah ke gkt.cattleyaapp.com; setelah Tahap 3 diarahkan ke `/keuangan`).
+- Perintah `keuangan:cocokkan-user`: mencocokkan user gkt dengan user gktsinai lewat username dan menampilkan peran hasil pemetaannya. User yang belum ada dibuat dengan peran yang sesuai.
 
-### Tahap 3: Pindah frontend SPA (sedang)
-- Salin `frontend/` ke `gktsinai/keuangan-ui/`, atur Vite `base: '/keuangan/'`, dan arahkan build ke `public/keuangan`.
-- `src/lib/api.ts`: hapus token Bearer, ganti dengan `withCredentials` + cookie CSRF Sanctum. Halaman login SPA diganti dengan redirect ke `/admin/login`, dan logout memakai logout gktsinai.
-- Route web `/keuangan/{any}` menyajikan `index.html` SPA (hanya untuk user ber-`finance_role`).
-- Fitur "Pembaruan sistem/backup DB" milik gkt dimatikan atau disatukan dengan menu Pemeliharaan gktsinai.
+### Tahap 2: Salin backend Keuangan
+- Salin model, enum, service, controller, request, resource, dan migrasi gkt ke `app/Keuangan/...` dan `database/migrations/` (nama tabel bisnis tetap).
+- `routes/keuangan.php` → `/api/keuangan/*` dengan session Sanctum + middleware `keuangan.role:`. Semua pengecekan `$user->role` gkt diganti `financeRole()`.
+- Port 27 file tes gkt dan jalankan di MySQL tes. **Semua tes harus lolos tanpa mengubah ekspektasi angka.**
 
-### Tahap 4: Salin data & uji paralel (penting, tanpa ubah kode)
-- Perintah `keuangan:impor-dari-gkt`: membaca DB gkt lewat koneksi `gkt` (hanya dipakai oleh perintah ini), lalu menyalin semua tabel bisnis ke gktsinai dengan `id` dipertahankan dan kolom user dipetakan ulang lewat username. Perintah ini bisa diulang (menimpa salinan), jadi bisa dijalankan berkali-kali sebelum hari pindah.
-- Salin folder `storage/app/attachments` gkt ke gktsinai.
-- **Uji pencocokan otomatis** `keuangan:bandingkan`: saldo setiap kas, saldo setiap kantong, total per kategori per bulan, laporan bulanan, rekap persembahan, dan realisasi anggaran harus sama persis antara gkt dan gktsinai. Selisih Rp 1 pun menggagalkan uji.
-- Bendahara mencoba `/keuangan` versi baca-saja dan membandingkan dengan yang biasa dipakai.
+### Tahap 3: Pindah frontend SPA
+- `frontend/` gkt → `gktsinai/keuangan-ui/`, dengan Vite `base: '/keuangan/'` dan output `public/keuangan` (di-build oleh CI).
+- `src/lib/api.ts`: token Bearer diganti cookie session + CSRF. Login/logout memakai `/admin/login` milik gktsinai.
+- Menu Pengguna & Hak Akses di SPA: daftar pengguna dihapus (dikelola di `/admin`). Matriks hak akses per peran tetap ada.
+- Fitur backup DB / pembaruan sistem gkt dimatikan, karena sudah diganti menu Pemeliharaan gktsinai.
 
-### Tahap 5: Hari pindah / cutover (singkat, terjadwal)
-1. Umumkan jadwalnya. Pilih hari tanpa input, misalnya Senin setelah laporan persembahan Minggu selesai.
-2. Backup kedua DB dan folder lampiran.
-3. gkt dibuat read-only.
-4. Jalankan impor terakhir, lalu `keuangan:bandingkan` (harus 100% cocok).
-5. Set `KEUANGAN_READONLY=false`, sehingga bendahara mulai input di `/keuangan`.
-6. gkt.cattleyaapp.com dialihkan ke gktsinai.cattleyaapp.com/keuangan.
-- **Rollback:** kalau ada masalah di hari-hari pertama, buka lagi gkt (datanya masih utuh) dan transaksi baru diinput ulang di sana.
+### Tahap 4: Pindah data & hari pindah (segera setelah Tahap 3)
+1. Backup DB gkt dan DB gktsinai serta folder lampiran.
+2. gkt dikunci (read-only).
+3. `keuangan:impor-dari-gkt`: menyalin semua tabel bisnis dengan `id` tetap, memetakan ulang kolom user lewat username, lalu menyalin folder `storage/app/attachments`.
+4. `keuangan:bandingkan`: saldo setiap kas dan kantong, total per kategori per bulan, laporan bulanan, rekap persembahan, dan realisasi anggaran **harus identik**. Kalau gagal, pindah dibatalkan dan gkt dibuka lagi.
+5. Bendahara mulai input di `/admin` → ikon Keuangan. gkt.cattleyaapp.com dialihkan ke `/keuangan`.
+- **Rollback:** DB gkt tidak disentuh, jadi gkt tinggal dibuka lagi kalau ada masalah di hari-hari pertama.
 
-### Tahap 6: Pasca-pindah
-- gkt tetap read-only 1–2 bulan, lalu diarsipkan (repo di-archive, DB di-backup).
-- Deploy gktsinai disatukan memakai pola GitHub Actions + `post-deploy.sh` milik gkt. Build SPA dikerjakan di CI, jadi tidak perlu ada `npm` di hosting.
-- Integrasi jemaat ↔ keuangan: `tithe_members` dan nama pemberi persembahan ditautkan ke `members` (kode jemaat). Privasi nominal tetap dijaga: rekap per pemberi hanya bisa dilihat admin/bendahara.
+### Tahap 5: Pasca-pindah
+- gkt read-only 1–2 bulan, lalu repo di-archive dan DB di-backup.
+- Integrasi: `tithe_members` dan nama pemberi persembahan ditautkan ke `members` (kode jemaat).
+- Keuangan di aplikasi Android.
 
 ## 6. Risiko & mitigasi
 
@@ -101,14 +110,16 @@ Setiap tahap selesai sampai teruji dan aplikasi di produksi tetap jalan, baru la
 | Login ganda / sesi bercampur | SPA memakai session gktsinai; token Bearer lama tidak dipakai lagi |
 | Bugfix di gkt selama transisi tidak ikut tersalin | Bekukan fitur baru di gkt; setiap bugfix gkt dicatat dan ikut disalin |
 
-## 7. Keputusan yang perlu dari user
+## 7. Keputusan user (6 Desember 2026)
 
-1. Setuju arsitektur **Opsi A** (modul `/keuangan`, tampilan Keuangan tetap)?
-2. Apakah **bendahara boleh melihat data jemaat**, dan sejauh mana (nama + kode saja / termasuk kontak)?
-3. Apakah peran gkt **`sekretariat` dan `viewer`** tetap dipakai? Mereka dipetakan ke user gktsinai mana saja?
-4. Apakah menu Keuangan cukup dibuka dari sidebar `/admin`, atau perlu tautan juga di aplikasi Android?
-5. Kapan target **hari pindah** (sebaiknya di luar akhir bulan/tutup buku)?
-6. Apakah deploy gktsinai boleh diganti ke pola GitHub Actions seperti gkt?
+1. ✅ Modul `/keuangan` sebagai dashboard sendiri, dengan ikon pintasan untuk bendahara.
+2. ✅ Satu peran saja; bendahara bisa melihat data jemaat.
+3. ✅ Sekretariat tetap bisa melihat Keuangan, tapi hanya Kas Sekretariat (seperti sekarang), dan juga tetap bisa memakai gktsinai.
+4. ✅ Keuangan di web `/admin` dulu; Android setelah penggabungan selesai.
+5. ✅ Pindah segera setelah siap (tanpa masa paralel panjang), karena semua data dipindah dan dicocokkan.
+6. ✅ Deploy dibuat otomatis (Tahap 0).
+
+Masih perlu konfirmasi: pemetaan `majelis`/`pendeta` → `viewer` (lihat saja) di tabel bagian 4.
 
 ## 8. Aturan kerja selama penggabungan
 
