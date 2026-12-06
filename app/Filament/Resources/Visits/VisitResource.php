@@ -190,7 +190,7 @@ class VisitResource extends Resource
     {
         return Member::query()->tercatat()
             ->when($v->family_id, fn ($query) => $query->where('family_id', $v->family_id), fn ($query) => $query->whereKey($v->member_id))
-            ->orderByRaw("family_relation = 'kepala' desc")->orderBy('birth_date')
+            ->kepalaDulu()
             ->pluck('name', 'id')->all();
     }
 

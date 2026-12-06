@@ -49,7 +49,7 @@ class MembersRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('name')
-            ->defaultSort('birth_date')
+            ->defaultSort(fn ($query) => $query->kepalaDulu())
             ->columns([
                 TextColumn::make('code')->label('Kode'),
                 TextColumn::make('name')->label('Nama')->description(fn ($record) => $record?->alias)

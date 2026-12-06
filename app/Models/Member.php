@@ -158,6 +158,16 @@ class Member extends Model
         return $q->whereIn('membership_status', Opsi::MASIH_TERCATAT);
     }
 
+    /** Urutkan kepala keluarga (head_member_id KK-nya) paling atas, lalu dari yang tertua. */
+    public function scopeKepalaDulu(Builder $q): Builder
+    {
+        $t = $q->getModel()->getTable();
+
+        return $q->orderByRaw("COALESCE({$t}.id = (SELECT head_member_id FROM families WHERE families.id = {$t}.family_id), 0) DESC")
+            ->orderByRaw("{$t}.family_relation = 'kepala' DESC")
+            ->orderBy("{$t}.birth_date");
+    }
+
     public function scopeAktif(Builder $q): Builder
     {
         return $q->tercatat()->where('activity_status', 'aktif');

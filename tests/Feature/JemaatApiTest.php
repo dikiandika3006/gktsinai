@@ -46,6 +46,9 @@ class JemaatApiTest extends TestCase
         $h = $this->h();
         $f = Family::whereNotNull('head_member_id')->has('members', '>=', 2)->firstOrFail();
         $anggota = Member::where('family_id', $f->id)->where('id', '!=', $f->head_member_id)->tercatat()->firstOrFail();
+        // Kepala tetap di atas walau kolom hubungannya bukan "kepala" (data lama) dan ada anggota lebih tua.
+        Member::whereKey($f->head_member_id)->update(['family_relation' => 'lainnya', 'birth_date' => '2010-01-01']);
+        $anggota->update(['birth_date' => '1940-01-01']);
 
         $res = $this->getJson('/api/jemaat/keluarga?q='.urlencode($anggota->name), $h)->assertOk()->json();
         $kk = collect($res['data'])->firstWhere('id', $f->id);
@@ -55,6 +58,7 @@ class JemaatApiTest extends TestCase
         $this->assertTrue($kk['members'][0]['is_head']);
         $this->assertContains($anggota->id, array_column($kk['members'], 'id'));
 
+        $this->getJson("/api/jemaat/{$anggota->id}", $h)->assertOk()->assertJsonPath("family.members.0.id", $f->head_member_id);
         $this->getJson('/api/jemaat/keluarga', $this->h('absensi'))->assertForbidden();
     }
 

@@ -251,7 +251,7 @@ class JemaatApiController extends Controller
         $p = Family::query()
             ->whereIn('id', Member::query()->tap($terlihat)->search($request->query('q'))->whereNotNull('family_id')->select('family_id'))
             ->with(['region:id,name', 'members' => fn ($q) => $q->tap($terlihat)
-                ->orderByRaw("family_relation = 'kepala' DESC")->orderBy('birth_date')
+                ->kepalaDulu()
                 ->select(['id', 'code', 'name', 'family_id', 'family_relation', 'birth_date', 'activity_status'])])
             ->orderBy(Member::select('name')->whereColumn('members.id', 'families.head_member_id')->limit(1))
             ->orderBy('code')
@@ -276,7 +276,7 @@ class JemaatApiController extends Controller
         $u = $request->user();
         abort_unless($u->can('view', $member), 403, 'Anda tidak memiliki akses ke jemaat ini.');
         $kontak = $u->lihatKontak();
-        $member->load(['family.region:id,name', 'family.members' => fn ($q) => $q->orderByRaw("family_relation = 'kepala' DESC")->orderBy('birth_date')]);
+        $member->load(['family.region:id,name', 'family.members' => fn ($q) => $q->kepalaDulu()]);
         $f = $member->family;
 
         $riwayat = Attendance::query()->where('member_id', $member->id)
