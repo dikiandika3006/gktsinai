@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Logo GKT 432 px (108dp @4x), logo setinggi ~68% agar tetap utuh di masker bulat/squircle. -->
+<!-- Logo GKT 432 px (108dp @4x), logo setinggi ~60% agar tetap utuh di masker bulat/squircle. -->
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
     android:gravity="fill"
     android:src="@drawable/ic_launcher_logo" />
