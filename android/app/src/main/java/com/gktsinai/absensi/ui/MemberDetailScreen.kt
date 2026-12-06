@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,7 +64,17 @@ fun MemberDetailScreen(vm: AppViewModel, id: Int, snackbar: @Composable () -> Un
 
     Scaffold(
         snackbarHost = snackbar,
-        topBar = { GktTopBar(d?.name ?: "Jemaat", d?.code, onBack = { vm.closeMember() }) },
+        topBar = {
+            GktTopBar(d?.name ?: "Jemaat", d?.code, onBack = { vm.closeMember() }) {
+                d?.edit?.let { e ->
+                    TextButton(onClick = { vm.editing = id to e }) {
+                        Icon(Icons.Filled.Edit, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Ubah", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        },
     ) { pad ->
         val m = d
         if (m == null) {

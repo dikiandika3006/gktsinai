@@ -240,12 +240,62 @@ class JemaatApiController extends Controller
                     'is_head' => $m->id === $f->head_member_id,
                 ])->values(),
             ] : null,
+            // Isian form edit (nilai asli, bukan label). Hanya untuk yang boleh mengubah data jemaat.
+            'edit' => $u->can('update', $member) ? [
+                'name' => $member->name,
+                'alias' => $member->alias,
+                'gender' => $member->gender,
+                'birth_date' => $member->birth_date?->toDateString(),
+                'phone' => $member->phone,
+                'membership_status' => $member->membership_status,
+                'activity_status' => $member->activity_status,
+                'family_relation' => $member->family_relation,
+                'is_head' => $f && $f->head_member_id === $member->id,
+                'kk' => $f && $u->can('update', $f) ? ['address' => $f->address, 'region_id' => $f->region_id] : null,
+            ] : null,
             'ringkas' => ['hadir' => $hariHadir, 'dari' => $hariUmum, 'terakhir' => $riwayat->isEmpty() ? null : substr((string) $riwayat->first()->date, 0, 10)],
             'riwayat' => $riwayat->map(fn ($r) => [
                 'date' => substr((string) $r->date, 0, 10), 'ibadah' => $r->ibadah, 'kebaktian' => $r->kebaktian,
                 'at' => $r->checked_in_at ? \Illuminate\Support\Carbon::parse($r->checked_in_at)->toIso8601String() : null,
             ]),
         ]);
+    }
+
+    /**
+     * Ubah data pokok jemaat (+ alamat/wilayah KK-nya). Hanya peran yang boleh mengelola jemaat
+     * (admin, sekretariat, koordinator wilayah, atau sesuai matriks Hak Akses); penyambut tidak.
+     */
+    public function update(Request $request, Member $member)
+    {
+        $u = $request->user();
+        abort_unless($u->can('update', $member), 403, 'Anda tidak boleh mengubah data jemaat ini.');
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'alias' => 'nullable|string|max:100',
+            'gender' => ['nullable', Rule::in(array_keys(Opsi::KELAMIN))],
+            'birth_date' => 'nullable|date|before_or_equal:today',
+            'phone' => 'nullable|string|max:20',
+            'membership_status' => ['required', Rule::in(Opsi::MASIH_TERCATAT)],
+            'activity_status' => ['required', Rule::in(array_keys(Opsi::KEAKTIFAN))],
+            'family_relation' => ['nullable', Rule::in(array_keys(collect(Opsi::HUBUNGAN)->except('kepala')->all()))],
+            'kk_address' => 'nullable|string|max:1000',
+            'kk_region_id' => 'nullable|integer|exists:regions,id',
+        ]);
+        $f = $member->family;
+
+        DB::transaction(function () use ($data, $member, $f, $u, $request) {
+            $isi = collect($data)->only(['name', 'alias', 'gender', 'birth_date', 'phone', 'membership_status', 'activity_status'])->all();
+            // Hubungan kepala diatur lewat "Jadikan kepala", bukan dari form ini.
+            if ($request->has('family_relation') && ! ($f && $f->head_member_id === $member->id)) {
+                $isi['family_relation'] = $data['family_relation'] ?? 'lainnya';
+            }
+            $member->update($isi);
+            if ($f && $u->can('update', $f) && $request->hasAny(['kk_address', 'kk_region_id'])) {
+                $f->update(['address' => $data['kk_address'] ?? null, 'region_id' => $data['kk_region_id'] ?? null]);
+            }
+        });
+
+        return response()->json(['ok' => true, 'name' => $member->name]);
     }
 
     /** Tambah jemaat baru: KK baru (jadi kepala) atau gabung ke KK yang ada. Data lain bisa dilengkapi di web. */

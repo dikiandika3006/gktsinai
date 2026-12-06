@@ -113,6 +113,37 @@ class JemaatApiTest extends TestCase
         $this->getJson("/api/jemaat/{$sid}", $h)->assertOk()->assertJsonPath('family.head_id', $sid)->assertJsonCount(2, 'family.members');
     }
 
+    public function test_edit_jemaat_hanya_peran_pengelola(): void
+    {
+        $h = $this->h();
+        $m = Member::aktif()->whereHas('family', fn ($f) => $f->whereColumn('head_member_id', '!=', 'members.id'))->firstOrFail();
+        $edit = $this->getJson("/api/jemaat/{$m->id}", $h)->assertOk()->json('edit');
+        $this->assertSame($m->name, $edit['name']);
+
+        $this->putJson("/api/jemaat/{$m->id}", [
+            'name' => 'Nama Baru Uji', 'alias' => 'Uji', 'gender' => 'P', 'birth_date' => '1990-05-01', 'phone' => '0812 3456 7890',
+            'membership_status' => 'sidi', 'activity_status' => 'pasif', 'family_relation' => 'anak',
+            'kk_address' => 'Jl. Baru 9', 'kk_region_id' => null,
+        ], $h)->assertOk();
+        $m->refresh();
+        $this->assertSame(['Nama Baru Uji', 'P', 'sidi', 'pasif', 'anak', '1990-05-01'],
+            [$m->name, $m->gender, $m->membership_status, $m->activity_status, $m->family_relation, $m->birth_date->toDateString()]);
+        $this->assertSame('Jl. Baru 9', $m->family->address);
+        $this->assertNull($m->family->region_id);
+
+        // Kepala keluarga tetap "kepala" walau form mengirim hubungan lain.
+        $kepala = $m->family->head;
+        $this->putJson("/api/jemaat/{$kepala->id}", ['name' => $kepala->name, 'membership_status' => 'sidi', 'activity_status' => 'aktif', 'family_relation' => 'anak'], $h)->assertOk();
+        $this->assertSame('kepala', $kepala->fresh()->family_relation);
+
+        // Penyambut & petugas absensi tidak boleh mengubah.
+        foreach (['penyambut', 'absensi'] as $peran) {
+            $p = $this->h($peran);
+            $this->putJson("/api/jemaat/{$m->id}", ['name' => 'X', 'membership_status' => 'sidi', 'activity_status' => 'aktif'], $p)->assertForbidden();
+        }
+        $this->assertSame('Nama Baru Uji', $m->fresh()->name);
+    }
+
     public function test_tamu_langsung_jadi_jemaat(): void
     {
         $h = $this->h();

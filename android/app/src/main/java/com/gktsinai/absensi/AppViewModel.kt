@@ -139,6 +139,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.Login
         tab = Tab.Absen
         memberStack = emptyList()
+        editing = null
         addingMember = false
     }
 
@@ -150,6 +151,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.Login
         tab = Tab.Absen
         memberStack = emptyList()
+        editing = null
         addingMember = false
         say("Sesi login berakhir, silakan masuk lagi.")
     }
@@ -438,6 +440,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 memberVersion++
                 o.getInt("id")
             }
+        } finally {
+            busy = false
+        }
+    }
+
+    /** Form edit jemaat yang sedang dibuka: (id jemaat, isian awal). */
+    var editing by mutableStateOf<Pair<Int, com.gktsinai.absensi.data.MemberEdit>?>(null)
+
+    suspend fun updateMember(id: Int, e: com.gktsinai.absensi.data.MemberEdit): Boolean {
+        busy = true
+        return try {
+            fetch {
+                val body = JSONObject()
+                    .put("name", e.name.trim())
+                    .put("alias", e.alias.trim().ifEmpty { JSONObject.NULL })
+                    .put("gender", e.gender ?: JSONObject.NULL)
+                    .put("birth_date", e.birthDate ?: JSONObject.NULL)
+                    .put("phone", e.phone.trim().ifEmpty { JSONObject.NULL })
+                    .put("membership_status", e.status)
+                    .put("activity_status", if (e.aktif) "aktif" else "pasif")
+                if (!e.isHead) body.put("family_relation", e.relation ?: JSONObject.NULL)
+                if (e.bisaUbahKk) {
+                    body.put("kk_address", e.kkAddress?.trim()?.ifEmpty { null } ?: JSONObject.NULL)
+                    body.put("kk_region_id", e.kkRegionId?.toInt() ?: JSONObject.NULL)
+                }
+                val o = api.put("jemaat/$id", body)
+                say("Data ${o.optString("name")} disimpan.")
+                memberVersion++
+                true
+            } ?: false
         } finally {
             busy = false
         }

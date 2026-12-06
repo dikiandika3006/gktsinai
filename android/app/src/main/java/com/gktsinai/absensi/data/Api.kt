@@ -28,6 +28,9 @@ class Api(private val store: Store) {
     suspend fun post(path: String, body: JSONObject = JSONObject()): JSONObject =
         call(builder(path).post(body.toString().toRequestBody(json)))
 
+    suspend fun put(path: String, body: JSONObject = JSONObject()): JSONObject =
+        call(builder(path).put(body.toString().toRequestBody(json)))
+
     suspend fun delete(path: String): JSONObject = call(builder(path).delete())
 
     private fun builder(path: String): Request.Builder {

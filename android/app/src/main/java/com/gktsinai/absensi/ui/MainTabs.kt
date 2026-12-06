@@ -30,6 +30,10 @@ fun MainTabs(vm: AppViewModel, snackbar: @Composable () -> Unit) {
         AddMemberScreen(vm, snackbar)
         return
     }
+    vm.editing?.let { (id, awal) ->
+        EditMemberScreen(vm, id, awal, snackbar)
+        return
+    }
     vm.memberStack.lastOrNull()?.let { id ->
         MemberDetailScreen(vm, id, snackbar)
         return

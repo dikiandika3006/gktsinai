@@ -94,10 +94,42 @@ data class FamilyInfo(
 
 data class Kedatangan(val date: String, val ibadah: String?, val kebaktian: String?, val at: String?)
 
+/** Isian form edit jemaat (nilai asli dari server). kk null = alamat KK tidak boleh diubah. */
+data class MemberEdit(
+    val name: String = "",
+    val alias: String = "",
+    val gender: String? = null,
+    val birthDate: String? = null,
+    val phone: String = "",
+    val status: String = "simpatisan",
+    val aktif: Boolean = true,
+    val relation: String? = null,
+    val isHead: Boolean = false,
+    val kkAddress: String? = null,
+    val kkRegionId: String? = null,
+    val bisaUbahKk: Boolean = false,
+) {
+    companion object {
+        fun from(o: JSONObject): MemberEdit {
+            val kk = o.optJSONObject("kk")
+            return MemberEdit(
+                name = o.optString("name"), alias = o.str("alias").orEmpty(), gender = o.str("gender"),
+                birthDate = o.str("birth_date"), phone = o.str("phone").orEmpty(),
+                status = o.str("membership_status") ?: "simpatisan", aktif = o.str("activity_status") != "pasif",
+                relation = o.str("family_relation"), isHead = o.optBoolean("is_head"),
+                kkAddress = kk?.str("address"), kkRegionId = kk?.let { if (it.isNull("region_id")) null else it.optInt("region_id").toString() },
+                bisaUbahKk = kk != null,
+            )
+        }
+    }
+}
+
 data class MemberDetail(
     val id: Int, val code: String?, val name: String, val alias: String?, val gender: String?, val birthDate: String?,
     val age: Int?, val phone: String?, val status: String?, val pasif: Boolean, val relation: String?,
     val family: FamilyInfo?, val hadir: Int, val dari: Int, val terakhir: String?, val riwayat: List<Kedatangan>,
+    /** null = tidak boleh mengubah data jemaat ini. */
+    val edit: MemberEdit?,
 ) {
     companion object {
         fun from(o: JSONObject): MemberDetail {
@@ -118,6 +150,7 @@ data class MemberDetail(
                 },
                 hadir = r?.optInt("hadir") ?: 0, dari = r?.optInt("dari") ?: 0, terakhir = r?.str("terakhir"),
                 riwayat = o.optJSONArray("riwayat").objects().map { Kedatangan(it.optString("date"), it.str("ibadah"), it.str("kebaktian"), it.str("at")) },
+                edit = o.optJSONObject("edit")?.let(MemberEdit::from),
             )
         }
     }
