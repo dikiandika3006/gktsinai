@@ -148,21 +148,23 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
                     modifier = Modifier.fillMaxWidth(),
                     border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) GktGreen else MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
-                            if (t.countOnly) Text("Hanya jumlah hadir", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                                if (t.countOnly) Text("Hanya jumlah hadir", style = MaterialTheme.typography.bodySmall, color = Muted)
+                            }
+                            if (sel) Icon(Icons.Filled.CheckCircle, null, tint = GktGreen)
                         }
-                        if (sel) Icon(Icons.Filled.CheckCircle, null, tint = GktGreen)
-                    }
-                }
-            }
-
-            if (type?.umum == true && profile?.kebaktian?.isNotEmpty() == true) {
-                Label("Kebaktian")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    profile.kebaktian.forEach { k ->
-                        FilterChip(selected = kebaktian == k, onClick = { kebaktian = k }, label = { Text(k, Modifier.padding(vertical = 8.dp)) })
+                        // Ibadah Umum: pilih kebaktian (KU I / KU II / Gabungan) langsung di bawah namanya.
+                        if (sel && t.umum && profile?.kebaktian?.isNotEmpty() == true) {
+                            Spacer(Modifier.height(10.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                profile.kebaktian.forEach { k ->
+                                    FilterChip(selected = kebaktian == k, onClick = { kebaktian = k }, label = { Text(k, Modifier.padding(vertical = 8.dp)) })
+                                }
+                            }
+                        }
                     }
                 }
             }
