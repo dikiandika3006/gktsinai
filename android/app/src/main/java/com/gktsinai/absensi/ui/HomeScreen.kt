@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,6 +74,12 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var askLogout by rememberSaveable { mutableStateOf(false) }
     val type = types.firstOrNull { it.id == typeId }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    if (showAbout) {
+        AboutScreen(vm) { showAbout = false }
+        return
+    }
+    UpdatePrompt(vm) { showAbout = true }
 
     Scaffold(
         snackbarHost = snackbar,
@@ -100,6 +107,7 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
                 },
                 actions = {
                     IconButton(onClick = { vm.refreshProfile() }) { Icon(Icons.Filled.Refresh, "Perbarui") }
+                    IconButton(onClick = { showAbout = true }) { Icon(Icons.Filled.Info, "Tentang & update aplikasi") }
                     IconButton(onClick = { askLogout = true }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Keluar") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

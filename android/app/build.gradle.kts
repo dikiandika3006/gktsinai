@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Dibaca lewat providers.exec supaya tetap benar walau configuration cache aktif.
+val gitCommitCount: Int = runCatching {
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
+}.getOrDefault(1)
+
+// Nama APK: gktsinai-absensi-v1.57-c57-release.apk (halaman Aplikasi Android di web membaca versi dari nama ini).
+base { archivesName.set("gktsinai-absensi-v1.$gitCommitCount-c$gitCommitCount") }
+
 android {
     namespace = "com.gktsinai.absensi"
     compileSdk {
@@ -15,8 +23,9 @@ android {
         applicationId = "com.gktsinai.absensi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Versi otomatis = jumlah commit git (selalu naik). Commit dulu sebelum build release untuk diunggah.
+        versionCode = gitCommitCount
+        versionName = "1.$gitCommitCount"
     }
 
     // Kunci tanda tangan release: android/keystore.properties (tidak di-commit; WAJIB di-backup).

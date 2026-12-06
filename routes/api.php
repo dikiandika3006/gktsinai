@@ -1,11 +1,16 @@
 <?php
 
 use App\Http\Controllers\Api\AbsenApiController;
+use App\Http\Controllers\Api\AppReleaseController;
 use App\Http\Controllers\Api\JemaatApiController;
 use Illuminate\Support\Facades\Route;
 
 // ---- Aplikasi Android absensi ----
 Route::post('/login', [AbsenApiController::class, 'login'])->middleware('throttle:10,1');
+
+// Pembaruan APK (publik, dipakai menu About aplikasi)
+Route::get('/app/versi', [AppReleaseController::class, 'latest'])->middleware('throttle:60,1');
+Route::get('/app/unduh/{release}', [AppReleaseController::class, 'download'])->middleware('throttle:20,1')->name('app.download');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AbsenApiController::class, 'logout']);
