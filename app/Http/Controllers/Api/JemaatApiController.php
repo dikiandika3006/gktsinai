@@ -52,13 +52,11 @@ class JemaatApiController extends Controller
         $data = $request->validate([
             'dari' => 'nullable|date',
             'sampai' => 'nullable|date',
-            'jenis' => 'nullable|integer',
         ]);
 
         return [
             $data['dari'] ?? today()->subWeeks(4)->toDateString(),
             $data['sampai'] ?? today()->toDateString(),
-            isset($data['jenis']) ? (int) $data['jenis'] : null,
         ];
     }
 
@@ -67,85 +65,103 @@ class JemaatApiController extends Controller
         abort_unless(HakAkses::boleh('laporan-kehadiran', HakAkses::LIHAT, $request->user()), 403, 'Anda tidak memiliki akses laporan kehadiran.');
     }
 
-    /** Daftar sesi dalam periode + jumlah hadir (jemaat, tamu). */
+    /** Sesi Ibadah Umum (KU I, KU II, Gabungan) dalam periode. */
+    private function sesiUmum(string $dari, string $sampai)
+    {
+        return ActivitySession::query()->whereBetween('date', [$dari, $sampai])
+            ->whereHas('activityType', fn ($q) => $q->where('is_general_worship', true));
+    }
+
+    /**
+     * Laporan Ibadah Umum per Minggu: KU I, KU II, dan Gabungan di tanggal yang sama dihitung satu ibadah.
+     * Seorang jemaat cukup hadir di salah satu kebaktian.
+     */
     public function laporan(Request $request)
     {
         $this->bolehLaporan($request);
-        [$dari, $sampai, $jenis] = $this->periode($request);
+        [$dari, $sampai] = $this->periode($request);
+        $urutan = array_flip(array_keys(config('sij.kebaktian', [])));
 
-        $sesi = ActivitySession::query()->whereBetween('date', [$dari, $sampai])
-            ->when($jenis, fn ($q) => $q->where('activity_type_id', $jenis))
-            ->with('activityType:id,name')
+        $minggu = $this->sesiUmum($dari, $sampai)
             ->withCount([
                 'attendances as jemaat' => fn ($q) => $q->whereNotNull('member_id'),
                 'attendances as tamu' => fn ($q) => $q->whereNotNull('guest_id'),
-            ])
-            ->orderByDesc('date')->orderBy('kebaktian')->get()
-            ->map(fn (ActivitySession $s) => [
-                'id' => $s->id,
-                'date' => $s->date->toDateString(),
-                'ibadah' => $s->activityType?->name,
-                'kebaktian' => $s->kebaktian,
-                'jemaat' => $s->jemaat,
-                'tamu' => $s->tamu,
-                'manual' => $s->manual_count,
-                'total' => $s->manual_count ?? ($s->jemaat + $s->tamu),
-            ]);
+            ])->get()
+            ->groupBy(fn (ActivitySession $s) => $s->date->toDateString())
+            ->map(function ($sesi, $tanggal) use ($urutan) {
+                $kebaktian = $sesi->sortBy(fn ($s) => $urutan[$s->kebaktian] ?? 99)->map(fn (ActivitySession $s) => [
+                    'nama' => $s->kebaktian ?? 'Ibadah Umum',
+                    'jemaat' => $s->jemaat,
+                    'tamu' => $s->tamu,
+                    'total' => $s->manual_count ?? ($s->jemaat + $s->tamu),
+                ])->values();
+
+                return [
+                    'date' => $tanggal,
+                    'kebaktian' => $kebaktian,
+                    'jemaat' => $kebaktian->sum('jemaat'),
+                    'tamu' => $kebaktian->sum('tamu'),
+                    'total' => $kebaktian->sum('total'),
+                ];
+            })->sortKeysDesc()->values();
 
         return response()->json([
             'dari' => $dari,
             'sampai' => $sampai,
-            'sesi' => $sesi,
-            'rata' => $sesi->isEmpty() ? 0 : round($sesi->avg('total'), 1),
-            'tamu' => $sesi->sum('tamu'),
+            'minggu' => $minggu,
+            'rata' => $minggu->isEmpty() ? 0 : round($minggu->avg('total'), 1),
+            'tamu' => $minggu->sum('tamu'),
         ]);
     }
 
-    /** Siapa saja yang hadir di satu sesi. */
-    public function laporanSesi(Request $request, ActivitySession $session)
+    /** Siapa saja yang hadir Ibadah Umum di satu tanggal, beserta kebaktiannya. */
+    public function laporanTanggal(Request $request, string $tanggal)
     {
         $this->bolehLaporan($request);
-        $hadir = $session->attendances()->with(['member:id,code,name,family_id', 'member.family:id,region_id', 'member.family.region:id,name', 'guest:id,name'])
-            ->orderBy('checked_in_at')->get();
+        abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal), 404);
+        $sesi = $this->sesiUmum($tanggal, $tanggal)->get();
+        $hadir = Attendance::whereIn('activity_session_id', $sesi->pluck('id'))
+            ->with(['member:id,code,name,family_id', 'member.family:id,region_id', 'member.family.region:id,name', 'guest:id,name'])
+            ->get();
+        $kebaktian = $sesi->pluck('kebaktian', 'id');
 
         return response()->json([
-            'id' => $session->id,
-            'date' => $session->date->toDateString(),
-            'ibadah' => $session->activityType?->name,
-            'kebaktian' => $session->kebaktian,
-            'manual' => $session->manual_count,
+            'date' => $tanggal,
+            'manual' => $sesi->every(fn ($s) => $s->manual_count === null) ? null : $sesi->sum('manual_count'),
             'jemaat' => $hadir->whereNotNull('member_id')->filter(fn (Attendance $a) => $a->member)->sortBy(fn (Attendance $a) => $a->member->name)
                 ->map(fn (Attendance $a) => [
                     'id' => $a->member_id, 'code' => $a->member->code, 'name' => $a->member->name,
-                    'region' => $a->member->family?->region?->name, 'at' => $a->checked_in_at?->toIso8601String(),
+                    'region' => $a->member->family?->region?->name, 'kebaktian' => $kebaktian[$a->activity_session_id] ?? null,
+                    'at' => $a->checked_in_at?->toIso8601String(),
                 ])->values(),
-            'tamu' => $hadir->whereNotNull('guest_id')
-                ->map(fn (Attendance $a) => ['name' => $a->guest?->name, 'at' => $a->checked_in_at?->toIso8601String()])->values(),
+            'tamu' => $hadir->whereNotNull('guest_id')->sortBy(fn (Attendance $a) => $a->guest?->name)
+                ->map(fn (Attendance $a) => [
+                    'name' => $a->guest?->name, 'kebaktian' => $kebaktian[$a->activity_session_id] ?? null,
+                    'at' => $a->checked_in_at?->toIso8601String(),
+                ])->values(),
         ]);
     }
 
-    /** Persentase kehadiran per jemaat (jemaat aktif), sama seperti Laporan Kehadiran di web. */
+    /** Kehadiran Ibadah Umum per jemaat aktif: jumlah Minggu hadir dari jumlah Minggu ada ibadah. */
     public function laporanJemaat(Request $request)
     {
         $this->bolehLaporan($request);
-        [$dari, $sampai, $jenis] = $this->periode($request);
-        $sesiIds = ActivitySession::query()->whereBetween('date', [$dari, $sampai])
-            ->when($jenis, fn ($q) => $q->where('activity_type_id', $jenis))->pluck('id');
-        $n = $sesiIds->count();
-        $hadir = Attendance::whereIn('activity_session_id', $sesiIds)->whereNotNull('member_id')
-            ->select('member_id', DB::raw('COUNT(*) as total'))->groupBy('member_id')->pluck('total', 'member_id');
+        [$dari, $sampai] = $this->periode($request);
+        $sesi = $this->sesiUmum($dari, $sampai);
+        $n = (clone $sesi)->distinct()->count('date');
+        $hadir = Attendance::query()->whereNotNull('member_id')
+            ->whereIn('activity_session_id', (clone $sesi)->select('id'))
+            ->join('activity_sessions', 'activity_sessions.id', '=', 'attendances.activity_session_id')
+            ->groupBy('member_id')
+            ->selectRaw('member_id, COUNT(DISTINCT activity_sessions.date) as minggu')
+            ->pluck('minggu', 'member_id');
 
-        $type = $jenis ? ActivityType::find($jenis) : null;
-        $q = Member::query()->visibleTo($request->user())->aktif()->with('family.region:id,name')->search($request->query('q'));
-        if ($type?->commission_id) {
-            $q->whereHas('commissions', fn ($c) => $c->where('commissions.id', $type->commission_id));
-        }
-
-        $rows = $q->orderBy('name')->get(['id', 'code', 'name', 'family_id'])->map(fn (Member $m) => [
-            'id' => $m->id, 'code' => $m->code, 'name' => $m->name, 'region' => $m->family?->region?->name,
-            'hadir' => (int) ($hadir[$m->id] ?? 0),
-            'pct' => $n ? (int) round(($hadir[$m->id] ?? 0) / $n * 100) : 0,
-        ]);
+        $rows = Member::query()->visibleTo($request->user())->aktif()->with('family.region:id,name')->search($request->query('q'))
+            ->orderBy('name')->get(['id', 'code', 'name', 'family_id'])->map(fn (Member $m) => [
+                'id' => $m->id, 'code' => $m->code, 'name' => $m->name, 'region' => $m->family?->region?->name,
+                'hadir' => (int) ($hadir[$m->id] ?? 0),
+                'pct' => $n ? (int) round(($hadir[$m->id] ?? 0) / $n * 100) : 0,
+            ]);
         $urut = $request->query('urut') === 'tinggi' ? $rows->sortByDesc('pct') : $rows->sortBy('pct');
 
         return response()->json(['n' => $n, 'rows' => $urut->take(300)->values()]);

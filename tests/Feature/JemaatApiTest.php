@@ -41,26 +41,42 @@ class JemaatApiTest extends TestCase
         $this->postJson('/api/jemaat', ['name' => 'X'], $p)->assertForbidden();
     }
 
-    public function test_laporan_sesi_dan_per_jemaat(): void
+    public function test_laporan_ibadah_umum_per_minggu(): void
     {
         $h = $this->h();
         $type = ActivityType::where('is_general_worship', true)->where('is_active', true)->firstOrFail();
-        $sesi = $this->postJson('/api/sesi', ['activity_type_id' => $type->id, 'date' => today()->toDateString(), 'kebaktian' => 'KU I'], $h)->json('id');
-        $m = Member::aktif()->firstOrFail();
-        $this->postJson("/api/sesi/{$sesi}/sync", ['items' => [['member_id' => $m->id]]], $h)->assertOk();
+        // Dua Minggu di masa depan agar tidak tercampur data demo.
+        $m1 = today()->addYears(2)->next('Sunday');
+        $m2 = $m1->copy()->addWeek();
+        $sesi = fn ($tgl, $k) => $this->postJson('/api/sesi', ['activity_type_id' => $type->id, 'date' => $tgl->toDateString(), 'kebaktian' => $k], $h)->json('id');
+        [$a, $b] = Member::aktif()->orderBy('id')->take(2)->get()->all();
 
-        $lap = $this->getJson('/api/laporan', $h)->assertOk()->json();
-        $baris = collect($lap['sesi'])->firstWhere('id', $sesi);
-        $this->assertSame(1, $baris['jemaat']);
+        // Minggu 1: A di KU I, B di KU II. Minggu 2: A di KU I saja.
+        $this->postJson('/api/sesi/'.$sesi($m1, 'KU I').'/sync', ['items' => [['member_id' => $a->id]]], $h)->assertOk();
+        $this->postJson('/api/sesi/'.$sesi($m1, 'KU II').'/sync', ['items' => [['member_id' => $b->id]]], $h)->assertOk();
+        $this->postJson('/api/sesi/'.$sesi($m2, 'KU I').'/sync', ['items' => [['member_id' => $a->id]]], $h)->assertOk();
+        $sesi($m2, 'KU II');
 
-        $this->getJson("/api/laporan/sesi/{$sesi}", $h)->assertOk()->assertJsonPath('jemaat.0.id', $m->id);
-        $rows = collect($this->getJson('/api/laporan/jemaat?jenis='.$type->id.'&q='.urlencode($m->name), $h)->assertOk()->json('rows'));
-        $this->assertGreaterThanOrEqual(1, $rows->firstWhere('id', $m->id)['hadir']);
+        $periode = 'dari='.$m1->toDateString().'&sampai='.$m2->toDateString();
+        $lap = $this->getJson('/api/laporan?'.$periode, $h)->assertOk()->json();
+        $this->assertCount(2, $lap['minggu']); // KU I & KU II satu baris per Minggu
+        $this->assertSame($m2->toDateString(), $lap['minggu'][0]['date']);
+        $this->assertSame(2, $lap['minggu'][1]['jemaat']);
+        $this->assertSame(['KU I', 'KU II'], array_column($lap['minggu'][1]['kebaktian'], 'nama'));
 
-        $detail = $this->getJson("/api/jemaat/{$m->id}", $h)->assertOk()->json();
-        $this->assertSame(today()->toDateString(), $detail['riwayat'][0]['date']);
-        $this->assertGreaterThanOrEqual(1, $detail['ringkas']['hadir']);
+        $tgl = $this->getJson('/api/laporan/tanggal/'.$m1->toDateString(), $h)->assertOk()->json();
+        $this->assertEqualsCanonicalizing([$a->id, $b->id], array_column($tgl['jemaat'], 'id'));
+
+        // A hadir 2 dari 2 Minggu (100%), B 1 dari 2.
+        $res = $this->getJson('/api/laporan/jemaat?'.$periode, $h)->assertOk()->json();
+        $this->assertSame(2, $res['n']);
+        $rows = collect($res['rows'])->keyBy('id');
+        $this->assertSame(100, $rows[$a->id]['pct']);
+        $this->assertSame(1, $rows[$b->id]['hadir']);
+
+        $this->getJson("/api/jemaat/{$a->id}", $h)->assertOk()->assertJsonPath('riwayat.0.date', $m2->toDateString());
     }
+
 
     public function test_daftar_tambah_jemaat_dan_ganti_kepala(): void
     {

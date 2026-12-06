@@ -22,7 +22,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Laporan kehadiran
     Route::get('/laporan', [JemaatApiController::class, 'laporan']);
-    Route::get('/laporan/sesi/{session}', [JemaatApiController::class, 'laporanSesi']);
+    Route::get('/laporan/tanggal/{tanggal}', [JemaatApiController::class, 'laporanTanggal']);
     Route::get('/laporan/jemaat', [JemaatApiController::class, 'laporanJemaat']);
 
     // Data jemaat & KK

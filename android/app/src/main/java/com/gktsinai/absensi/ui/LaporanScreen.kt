@@ -50,7 +50,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gktsinai.absensi.AppViewModel
 import com.gktsinai.absensi.data.LapJemaat
-import com.gktsinai.absensi.data.LapSesiDetail
+import com.gktsinai.absensi.data.LapTanggal
 import com.gktsinai.absensi.data.Laporan
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -58,21 +58,22 @@ import java.time.LocalDate
 /** Periode laporan: label + jumlah hari ke belakang. */
 private val PERIODE = listOf("4 minggu" to 28L, "3 bulan" to 91L, "6 bulan" to 182L, "1 tahun" to 365L)
 
-/** Laporan kedatangan: per sesi (siapa saja yang hadir) dan per jemaat (persentase hadir). */
+/**
+ * Laporan kedatangan Ibadah Umum. KU I, KU II, dan Gabungan di hari yang sama dihitung satu Minggu,
+ * jadi jemaat yang selalu hadir di salah satu kebaktian tetap 100%.
+ */
 @Composable
 fun LaporanScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
-    val types = vm.profile?.types.orEmpty()
     var periode by rememberSaveable { mutableIntStateOf(0) }
-    var jenis by rememberSaveable { mutableStateOf(types.firstOrNull { it.umum }?.id) }
-    var mode by rememberSaveable { mutableIntStateOf(0) } // 0 = per sesi, 1 = per jemaat
-    var sesiId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var mode by rememberSaveable { mutableIntStateOf(0) } // 0 = per Minggu, 1 = per jemaat
+    var tanggal by rememberSaveable { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
     val sampai = LocalDate.now().toString()
     val dari = LocalDate.now().minusDays(PERIODE[periode].second).toString()
 
-    sesiId?.let { id ->
-        SesiDetailScreen(vm, id, snackbar) { sesiId = null }
+    tanggal?.let { t ->
+        TanggalDetailScreen(vm, t, snackbar) { tanggal = null }
         return
     }
 
@@ -80,7 +81,7 @@ fun LaporanScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
         snackbarHost = snackbar,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            GktTopBar("Laporan Kedatangan", "${tanggalPendek(dari)} – ${tanggalPendek(sampai)}") {
+            GktTopBar("Laporan Ibadah Umum", "${tanggalPendek(dari)} – ${tanggalPendek(sampai)}") {
                 IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, "Muat ulang") }
             }
         },
@@ -88,7 +89,7 @@ fun LaporanScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
         Column(Modifier.fillMaxSize().padding(pad)) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("Per ibadah", "Per jemaat").forEachIndexed { i, label ->
+                    listOf("Per Minggu", "Per jemaat").forEachIndexed { i, label ->
                         SegmentedButton(selected = mode == i, onClick = { mode = i }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
                     }
                 }
@@ -97,18 +98,12 @@ fun LaporanScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
                         FilterChip(selected = periode == i, onClick = { periode = i }, label = { Text(PERIODE[i].first) })
                     }
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(selected = jenis == null, onClick = { jenis = null }, label = { Text("Semua ibadah") }) }
-                    items(types, key = { it.id }) { t ->
-                        FilterChip(selected = jenis == t.id, onClick = { jenis = t.id }, label = { Text(t.name) })
-                    }
-                }
             }
             HorizontalDivider()
             if (mode == 0) {
-                PerSesi(vm, dari, sampai, jenis, reload) { sesiId = it }
+                PerMinggu(vm, dari, sampai, reload) { tanggal = it }
             } else {
-                PerJemaat(vm, dari, sampai, jenis, reload)
+                PerJemaat(vm, dari, sampai, reload)
             }
         }
     }
@@ -120,12 +115,12 @@ private fun Loading() {
 }
 
 @Composable
-private fun PerSesi(vm: AppViewModel, dari: String, sampai: String, jenis: Int?, reload: Int, onOpen: (Int) -> Unit) {
+private fun PerMinggu(vm: AppViewModel, dari: String, sampai: String, reload: Int, onOpen: (String) -> Unit) {
     var data by remember { mutableStateOf<Laporan?>(null) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(dari, jenis, reload) {
+    LaunchedEffect(dari, reload) {
         loading = true
-        data = vm.laporan(dari, sampai, jenis)
+        data = vm.laporan(dari, sampai)
         loading = false
     }
     val d = data
@@ -133,22 +128,21 @@ private fun PerSesi(vm: AppViewModel, dari: String, sampai: String, jenis: Int?,
         if (d != null) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatBox(d.sesi.size.toString(), "ibadah", Modifier.weight(1f))
+                    StatBox(d.minggu.size.toString(), "Minggu", Modifier.weight(1f))
                     StatBox(if (d.rata % 1.0 == 0.0) d.rata.toInt().toString() else d.rata.toString(), "rata-rata hadir", Modifier.weight(1f))
                     StatBox(d.tamu.toString(), "kehadiran tamu", Modifier.weight(1f))
                 }
             }
         }
         if (loading && d == null) item { Loading() }
-        if (d != null && d.sesi.isEmpty()) item { Text("Belum ada ibadah tercatat di periode ini.", color = Muted) }
-        items(d?.sesi.orEmpty(), key = { it.id }) { s ->
-            OutlinedCard(onClick = { onOpen(s.id) }, modifier = Modifier.fillMaxWidth()) {
+        if (d != null && d.minggu.isEmpty()) item { Text("Belum ada Ibadah Umum tercatat di periode ini.", color = Muted) }
+        items(d?.minggu.orEmpty(), key = { it.date }) { s ->
+            OutlinedCard(onClick = { onOpen(s.date) }, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tanggalPendek(s.date), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(s.judul, style = MaterialTheme.typography.bodyMedium)
-                        val rinci = if (s.manual != null && s.jemaat + s.tamu == 0) "jumlah dicatat manual" else "${s.jemaat} jemaat · ${s.tamu} tamu"
-                        Text(rinci, style = MaterialTheme.typography.bodySmall, color = Muted)
+                        Text(s.kebaktian.joinToString(" · ") { "${it.nama} ${it.total}" }, style = MaterialTheme.typography.bodyMedium)
+                        Text("${s.jemaat} jemaat · ${s.tamu} tamu", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(s.total.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = GktGreen)
@@ -161,15 +155,15 @@ private fun PerSesi(vm: AppViewModel, dari: String, sampai: String, jenis: Int?,
 }
 
 @Composable
-private fun PerJemaat(vm: AppViewModel, dari: String, sampai: String, jenis: Int?, reload: Int) {
+private fun PerJemaat(vm: AppViewModel, dari: String, sampai: String, reload: Int) {
     var cari by rememberSaveable { mutableStateOf("") }
     var tertinggi by rememberSaveable { mutableStateOf(false) }
     var hasil by remember { mutableStateOf<Pair<Int, List<LapJemaat>>?>(null) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(dari, jenis, cari, tertinggi, reload) {
+    LaunchedEffect(dari, cari, tertinggi, reload) {
         if (cari.isNotEmpty()) delay(350)
         loading = true
-        hasil = vm.laporanJemaat(dari, sampai, jenis, cari.trim(), tertinggi)
+        hasil = vm.laporanJemaat(dari, sampai, cari.trim(), tertinggi)
         loading = false
     }
     val n = hasil?.first ?: 0
@@ -185,7 +179,7 @@ private fun PerJemaat(vm: AppViewModel, dari: String, sampai: String, jenis: Int
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Jemaat aktif · dari $n ibadah", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text("Jemaat aktif · dari $n Minggu Ibadah Umum", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { tertinggi = !tertinggi }) { Text(if (tertinggi) "Urut: paling rajin" else "Urut: paling jarang") }
             }
         }
@@ -221,20 +215,20 @@ fun warnaPersen(p: Int) = when {
     else -> androidx.compose.ui.graphics.Color(0xFFC62828)
 }
 
-/** Siapa saja yang hadir di satu ibadah. */
+/** Siapa saja yang hadir Ibadah Umum di satu Minggu (semua kebaktian). */
 @Composable
-private fun SesiDetailScreen(vm: AppViewModel, id: Int, snackbar: @Composable () -> Unit, onBack: () -> Unit) {
+private fun TanggalDetailScreen(vm: AppViewModel, date: String, snackbar: @Composable () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    var d by remember { mutableStateOf<LapSesiDetail?>(null) }
+    var d by remember { mutableStateOf<LapTanggal?>(null) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(id) {
-        d = vm.laporanSesi(id)
+    LaunchedEffect(date) {
+        d = vm.laporanTanggal(date)
         loading = false
     }
     Scaffold(
         snackbarHost = snackbar,
         contentWindowInsets = WindowInsets(0),
-        topBar = { GktTopBar(d?.judul ?: "Daftar hadir", d?.let { tanggalPanjang(it.date) }, onBack = onBack) },
+        topBar = { GktTopBar("Ibadah Umum", tanggalPanjang(date), onBack = onBack) },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
             if (loading) item { Loading() }

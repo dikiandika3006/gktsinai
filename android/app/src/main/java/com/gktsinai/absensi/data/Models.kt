@@ -49,25 +49,25 @@ data class Profile(
 
 // ---------------- Laporan ----------------
 
-data class LapSesi(
-    val id: Int, val date: String, val ibadah: String, val kebaktian: String?,
-    val jemaat: Int, val tamu: Int, val manual: Int?, val total: Int,
-) {
-    val judul get() = listOfNotNull(ibadah, kebaktian).joinToString(" · ")
+/** Satu kebaktian (KU I / KU II / Gabungan) dalam satu Minggu. */
+data class LapKebaktian(val nama: String, val jemaat: Int, val tamu: Int, val total: Int)
 
+/** Ibadah Umum satu Minggu: KU I, KU II, Gabungan dihitung satu ibadah. */
+data class LapMinggu(val date: String, val kebaktian: List<LapKebaktian>, val jemaat: Int, val tamu: Int, val total: Int) {
     companion object {
-        fun from(o: JSONObject) = LapSesi(
-            o.getInt("id"), o.optString("date"), o.optString("ibadah"), o.str("kebaktian"),
-            o.optInt("jemaat"), o.optInt("tamu"), if (o.isNull("manual")) null else o.optInt("manual"), o.optInt("total"),
+        fun from(o: JSONObject) = LapMinggu(
+            o.optString("date"),
+            o.optJSONArray("kebaktian").objects().map { LapKebaktian(it.optString("nama"), it.optInt("jemaat"), it.optInt("tamu"), it.optInt("total")) },
+            o.optInt("jemaat"), o.optInt("tamu"), o.optInt("total"),
         )
     }
 }
 
-data class Laporan(val sesi: List<LapSesi>, val rata: Double, val tamu: Int)
+data class Laporan(val minggu: List<LapMinggu>, val rata: Double, val tamu: Int)
 
 data class Hadirin(val id: Int?, val name: String, val sub: String?, val at: String?)
 
-data class LapSesiDetail(val judul: String, val date: String, val manual: Int?, val jemaat: List<Hadirin>, val tamu: List<Hadirin>)
+data class LapTanggal(val date: String, val manual: Int?, val jemaat: List<Hadirin>, val tamu: List<Hadirin>)
 
 data class LapJemaat(val id: Int, val name: String, val code: String?, val region: String?, val hadir: Int, val pct: Int)
 

@@ -374,25 +374,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         p.filter { it.second != null && it.second.toString().isNotBlank() }
             .joinToString("&") { it.first + "=" + java.net.URLEncoder.encode(it.second.toString(), "UTF-8") }
 
-    suspend fun laporan(dari: String, sampai: String, jenis: Int?): com.gktsinai.absensi.data.Laporan? = fetch {
-        val o = api.get("laporan?" + q("dari" to dari, "sampai" to sampai, "jenis" to jenis))
-        com.gktsinai.absensi.data.Laporan(o.optJSONArray("sesi").objects().map(com.gktsinai.absensi.data.LapSesi::from), o.optDouble("rata"), o.optInt("tamu"))
+    /** Laporan Ibadah Umum per Minggu (KU I + KU II + Gabungan = satu ibadah). */
+    suspend fun laporan(dari: String, sampai: String): com.gktsinai.absensi.data.Laporan? = fetch {
+        val o = api.get("laporan?" + q("dari" to dari, "sampai" to sampai))
+        com.gktsinai.absensi.data.Laporan(o.optJSONArray("minggu").objects().map(com.gktsinai.absensi.data.LapMinggu::from), o.optDouble("rata"), o.optInt("tamu"))
     }
 
-    suspend fun laporanSesi(id: Int): com.gktsinai.absensi.data.LapSesiDetail? = fetch {
-        val o = api.get("laporan/sesi/$id")
-        com.gktsinai.absensi.data.LapSesiDetail(
-            judul = listOfNotNull(o.str("ibadah"), o.str("kebaktian")).joinToString(" · "),
+    /** Siapa saja yang hadir Ibadah Umum di satu tanggal. */
+    suspend fun laporanTanggal(date: String): com.gktsinai.absensi.data.LapTanggal? = fetch {
+        val o = api.get("laporan/tanggal/$date")
+        com.gktsinai.absensi.data.LapTanggal(
             date = o.optString("date"),
             manual = if (o.isNull("manual")) null else o.optInt("manual"),
-            jemaat = o.optJSONArray("jemaat").objects().map { com.gktsinai.absensi.data.Hadirin(it.getInt("id"), it.optString("name"), it.str("region"), it.str("at")) },
-            tamu = o.optJSONArray("tamu").objects().map { com.gktsinai.absensi.data.Hadirin(null, it.optString("name"), "Tamu", it.str("at")) },
+            jemaat = o.optJSONArray("jemaat").objects().map {
+                com.gktsinai.absensi.data.Hadirin(it.getInt("id"), it.optString("name"), listOfNotNull(it.str("kebaktian"), it.str("region")).joinToString(" · "), it.str("at"))
+            },
+            tamu = o.optJSONArray("tamu").objects().map {
+                com.gktsinai.absensi.data.Hadirin(null, it.optString("name"), listOfNotNull(it.str("kebaktian"), "Tamu").joinToString(" · "), it.str("at"))
+            },
         )
     }
 
-    /** @return (jumlah sesi, baris per jemaat) */
-    suspend fun laporanJemaat(dari: String, sampai: String, jenis: Int?, cari: String, tertinggi: Boolean): Pair<Int, List<com.gktsinai.absensi.data.LapJemaat>>? = fetch {
-        val o = api.get("laporan/jemaat?" + q("dari" to dari, "sampai" to sampai, "jenis" to jenis, "q" to cari, "urut" to if (tertinggi) "tinggi" else null))
+    /** @return (jumlah Minggu, baris per jemaat) */
+    suspend fun laporanJemaat(dari: String, sampai: String, cari: String, tertinggi: Boolean): Pair<Int, List<com.gktsinai.absensi.data.LapJemaat>>? = fetch {
+        val o = api.get("laporan/jemaat?" + q("dari" to dari, "sampai" to sampai, "q" to cari, "urut" to if (tertinggi) "tinggi" else null))
         o.optInt("n") to o.optJSONArray("rows").objects().map {
             com.gktsinai.absensi.data.LapJemaat(it.getInt("id"), it.optString("name"), it.str("code"), it.str("region"), it.optInt("hadir"), it.optInt("pct"))
         }
