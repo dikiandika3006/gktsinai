@@ -62,6 +62,7 @@ class AppReleaseTest extends TestCase
         $this->actingAs(User::where('username', 'admin')->firstOrFail());
         $this->get('/admin/aplikasi-android')->assertOk();
 
+        $this->flushSession();
         $sek = User::factory()->create(['is_active' => true]);
         $sek->assignRole('sekretariat');
         $this->actingAs($sek);
