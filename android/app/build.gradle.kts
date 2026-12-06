@@ -38,6 +38,8 @@ android {
         }
         release {
             if (ks != null) signingConfig = signingConfigs.getByName("release")
+            // HP sungguhan hanya ARM; buang x86 (emulator) agar pustaka pemindai QR tidak dobel ~12 MB.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             buildConfigField("String", "DEFAULT_SERVER", "\"https://gktsinai.cattleyaapp.com\"")
             optimization {
                 enable = true
