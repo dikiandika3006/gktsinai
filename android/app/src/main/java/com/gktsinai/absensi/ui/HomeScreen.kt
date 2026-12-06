@@ -73,27 +73,13 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
     var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var kebaktian by rememberSaveable { mutableStateOf(vm.store.lastKebaktian ?: profile?.kebaktian?.firstOrNull()) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
-    var askLogout by rememberSaveable { mutableStateOf(false) }
     val type = types.firstOrNull { it.id == typeId }
     var showAbout by rememberSaveable { mutableStateOf(false) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
-    if (showSettings) {
-        SettingsScreen(vm) { showSettings = false }
-        return
-    }
     if (showAbout) {
         AboutScreen(vm) { showAbout = false }
         return
     }
     UpdatePrompt(vm) { showAbout = true }
-    // Ada versi baru di server: ikon Info jadi merah (diperiksa setiap layar ini dibuka, hanya versi release).
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var adaUpdate by androidx.compose.runtime.remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (!com.gktsinai.absensi.BuildConfig.DEBUG) {
-            adaUpdate = runCatching { com.gktsinai.absensi.data.Updater(ctx.applicationContext, vm.store).check().available }.getOrDefault(false)
-        }
-    }
 
     Scaffold(
         snackbarHost = snackbar,
@@ -121,15 +107,6 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
                 },
                 actions = {
                     IconButton(onClick = { vm.refreshProfile() }) { Icon(Icons.Filled.Refresh, "Perbarui") }
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "Pengaturan tampilan") }
-                    IconButton(onClick = { showAbout = true }) {
-                        Box {
-                            Icon(Icons.Filled.Info, if (adaUpdate) "Ada versi baru" else "Tentang & update aplikasi",
-                                tint = if (adaUpdate) Color(0xFFFF5252) else Color.White)
-                            if (adaUpdate) Box(Modifier.align(Alignment.TopEnd).size(9.dp).clip(CircleShape).background(Color(0xFFFF1744)))
-                        }
-                    }
-                    IconButton(onClick = { askLogout = true }) { Icon(Icons.AutoMirrored.Filled.ExitToApp, "Keluar") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = GktGreen, titleContentColor = Color.White, actionIconContentColor = Color.White,
@@ -216,16 +193,6 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Batal") } },
         ) { DatePicker(state) }
-    }
-
-    if (askLogout) {
-        AlertDialog(
-            onDismissRequest = { askLogout = false },
-            title = { Text("Keluar?") },
-            text = { Text("Anda perlu login lagi untuk mengabsen.") },
-            confirmButton = { TextButton(onClick = { askLogout = false; vm.logout() }) { Text("Keluar") } },
-            dismissButton = { TextButton(onClick = { askLogout = false }) { Text("Batal") } },
-        )
     }
 }
 

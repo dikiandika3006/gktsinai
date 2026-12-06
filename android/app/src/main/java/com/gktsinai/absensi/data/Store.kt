@@ -37,6 +37,15 @@ class Store(context: Context) {
         get() = prefs.getString("last_kebaktian", null)
         set(v) = prefs.edit { putString("last_kebaktian", v) }
 
+    /** "Ingat saya": username + password diisi otomatis di layar login. Password dienkripsi dengan Android Keystore. */
+    var ingatSaya: Boolean
+        get() = prefs.getBoolean("ingat_saya", true)
+        set(v) = prefs.edit { putBoolean("ingat_saya", v) }
+
+    var savedPassword: String?
+        get() = prefs.getString("pw", null)?.let { runCatching { Sandi.buka(it) }.getOrNull() }
+        set(v) = prefs.edit { if (v == null) remove("pw") else putString("pw", runCatching { Sandi.kunci(v) }.getOrNull()) }
+
     /** Pengaturan tampilan; tidak ikut terhapus saat logout. */
     var skalaTeks: Float
         get() = prefs.getFloat("skala_teks", 1f)

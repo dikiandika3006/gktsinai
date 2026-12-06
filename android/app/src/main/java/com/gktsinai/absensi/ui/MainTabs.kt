@@ -9,6 +9,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -43,6 +52,15 @@ fun MainTabs(vm: AppViewModel, snackbar: @Composable () -> Unit) {
         add(Triple(Tab.Absen, "Absen", Icons.Filled.CheckCircle))
         if (p?.aksesLaporan == true) add(Triple(Tab.Laporan, "Laporan", Icons.Filled.DateRange))
         if (p?.aksesJemaat == true) add(Triple(Tab.Jemaat, "Jemaat", Icons.Filled.Person))
+        add(Triple(Tab.Pengaturan, "Pengaturan", Icons.Filled.Settings))
+    }
+    // Cek versi baru di server (hanya versi release), untuk tanda merah di tab Pengaturan.
+    val ctx = LocalContext.current
+    var adaUpdate by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!com.gktsinai.absensi.BuildConfig.DEBUG) {
+            adaUpdate = runCatching { com.gktsinai.absensi.data.Updater(ctx.applicationContext, vm.store).check().available }.getOrDefault(false)
+        }
     }
     val tab = vm.tab.takeIf { t -> tabs.any { it.first == t } } ?: Tab.Absen
     BackHandler(enabled = tab != Tab.Absen) { vm.tab = Tab.Absen }
@@ -56,7 +74,10 @@ fun MainTabs(vm: AppViewModel, snackbar: @Composable () -> Unit) {
                         NavigationBarItem(
                             selected = tab == t,
                             onClick = { vm.tab = t },
-                            icon = { Icon(icon, null) },
+                            icon = {
+                                // Titik merah di tab Pengaturan bila ada versi baru aplikasi.
+                                if (t == Tab.Pengaturan && adaUpdate) BadgedBox(badge = { Badge() }) { Icon(icon, "Ada versi baru") } else Icon(icon, null)
+                            },
                             label = { Text(label) },
                             colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer),
                         )
@@ -71,6 +92,7 @@ fun MainTabs(vm: AppViewModel, snackbar: @Composable () -> Unit) {
                 Tab.Absen -> HomeScreen(vm, snackbar, navInset = inset)
                 Tab.Laporan -> LaporanScreen(vm, snackbar)
                 Tab.Jemaat -> JemaatScreen(vm, snackbar)
+                Tab.Pengaturan -> SettingsScreen(vm, adaUpdate, snackbar)
             }
         }
     }

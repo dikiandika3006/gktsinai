@@ -2,6 +2,8 @@ package com.gktsinai.absensi.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,10 +52,11 @@ import com.gktsinai.absensi.R
 fun LoginScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
     var server by rememberSaveable { mutableStateOf(vm.store.server) }
     var username by rememberSaveable { mutableStateOf(vm.store.lastUsername) }
-    var password by rememberSaveable { mutableStateOf("") }
+    var ingat by rememberSaveable { mutableStateOf(vm.store.ingatSaya) }
+    var password by rememberSaveable { mutableStateOf(if (vm.store.ingatSaya) vm.store.savedPassword.orEmpty() else "") }
     var showPass by rememberSaveable { mutableStateOf(false) }
     var showServer by rememberSaveable { mutableStateOf(false) }
-    val submit: () -> Unit = { vm.login(server, username, password) }
+    val submit: () -> Unit = { vm.login(server, username, password, ingat) }
 
     Scaffold(snackbarHost = snackbar) { pad ->
         Box(
@@ -94,6 +97,16 @@ fun LoginScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { submit() }),
                         )
+                        Row(
+                            Modifier.fillMaxWidth().clickable { ingat = !ingat },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(checked = ingat, onCheckedChange = { ingat = it })
+                            Column {
+                                Text("Ingat saya", style = MaterialTheme.typography.bodyLarge)
+                                Text("Username & password tersimpan di HP ini", style = MaterialTheme.typography.bodySmall, color = Muted)
+                            }
+                        }
                         if (showServer) {
                             OutlinedTextField(
                                 value = server, onValueChange = { server = it },

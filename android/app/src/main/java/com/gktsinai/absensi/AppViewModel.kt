@@ -38,7 +38,7 @@ sealed interface Screen {
 }
 
 /** Menu bawah. */
-enum class Tab { Absen, Laporan, Jemaat }
+enum class Tab { Absen, Laporan, Jemaat, Pengaturan }
 
 data class AbsenState(
     val info: SessionInfo,
@@ -95,7 +95,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- Login ----------------
 
-    fun login(server: String, username: String, password: String) = viewModelScope.launch {
+    fun login(server: String, username: String, password: String, ingat: Boolean = true) = viewModelScope.launch {
         if (username.isBlank() || password.isBlank()) return@launch say("Isi username dan password.")
         busy = true
         try {
@@ -108,6 +108,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.token = o.getString("token")
             store.profileJson = o
             store.lastUsername = username.trim()
+            store.ingatSaya = ingat
+            store.savedPassword = if (ingat) password else null
             profile = Profile.from(o)
             screen = Screen.Home
             flushAllQueues()
