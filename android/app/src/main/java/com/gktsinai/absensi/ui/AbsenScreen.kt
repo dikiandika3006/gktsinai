@@ -206,7 +206,7 @@ private fun MemberList(vm: AppViewModel, st: AbsenState) {
     SyncBar(st)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("$hadirCount hadir", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = GktGreenDark)
+            Text("$hadirCount hadir", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             val extra = listOfNotNull(
                 "dari ${st.members.size} jemaat",
                 st.guests.size.takeIf { it > 0 }?.let { "$it tamu" },
@@ -389,7 +389,7 @@ private fun CountOnly(vm: AppViewModel, st: AbsenState) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp)) {
                 Text("Ibadah ini dicatat jumlahnya saja.", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("Tersimpan: ${st.manualCount ?: "-"} orang", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = GktGreenDark)
+                Text("Tersimpan: ${st.manualCount ?: "-"} orang", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
         OutlinedTextField(

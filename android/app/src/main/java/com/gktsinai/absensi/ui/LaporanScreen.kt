@@ -145,7 +145,7 @@ private fun PerMinggu(vm: AppViewModel, dari: String, sampai: String, reload: In
                         Text("${s.jemaat} jemaat · ${s.tamu} tamu", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(s.total.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = GktGreen)
+                        Text(s.total.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text("hadir", style = MaterialTheme.typography.labelSmall, color = Muted)
                     }
                 }

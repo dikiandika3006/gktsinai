@@ -131,7 +131,7 @@ fun AboutScreen(vm: AppViewModel, onClose: () -> Unit) {
                 Image(painterResource(R.drawable.logo_gkt), null, Modifier.size(72.dp))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Absensi Ibadah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = GktGreenDark)
+                Text("Absensi Ibadah", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(vm.profile?.church.orEmpty(), color = Muted)
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -163,7 +163,7 @@ private fun UpdateBody(state: Upd, updater: Updater, onCheck: () -> Unit, onDown
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         Upd.Latest -> {
-            Text("Aplikasi sudah versi terbaru ✓", color = GktGreenDark, fontWeight = FontWeight.SemiBold)
+            Text("Aplikasi sudah versi terbaru ✓", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
             OutlinedButton(onClick = onCheck, modifier = Modifier.fillMaxWidth()) { Text("Periksa lagi") }
         }
         is Upd.Failed -> {
@@ -189,7 +189,7 @@ private fun UpdateBody(state: Upd, updater: Updater, onCheck: () -> Unit, onDown
         }
         is Upd.Ready -> {
             InfoVersi(state.info)
-            Text("Unduhan selesai. Tekan Pasang, lalu Instal di layar berikutnya.", color = GktGreenDark)
+            Text("Unduhan selesai. Tekan Pasang, lalu Instal di layar berikutnya.", color = MaterialTheme.colorScheme.onPrimaryContainer)
             InstallButton(state.file, updater)
         }
     }
@@ -199,7 +199,7 @@ private fun UpdateBody(state: Upd, updater: Updater, onCheck: () -> Unit, onDown
 private fun InfoVersi(info: UpdateInfo) {
     Text(
         "Versi baru ${info.versionName}" + (info.date?.let { " · ${tanggalPanjang(it)}" } ?: ""),
-        fontWeight = FontWeight.SemiBold, color = GktGreenDark,
+        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer,
     )
     if (info.mandatory) Text("Pembaruan wajib", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
     info.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

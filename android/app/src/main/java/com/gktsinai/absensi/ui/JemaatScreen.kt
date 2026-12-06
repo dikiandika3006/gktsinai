@@ -189,7 +189,7 @@ private fun KeluargaItem(f: FamilyGroup, cari: String, onOpen: (Int) -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(m.name, style = if (m.isHead) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (m.isHead || cocok) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (cocok) GktGreen else Color.Unspecified, modifier = Modifier.weight(1f, fill = false))
+                                color = if (cocok) MaterialTheme.colorScheme.primary else Color.Unspecified, modifier = Modifier.weight(1f, fill = false))
                             if (m.isHead) {
                                 Spacer(Modifier.width(6.dp))
                                 Icon(Icons.Filled.Star, "Kepala keluarga", tint = GktGold, modifier = Modifier.size(16.dp))

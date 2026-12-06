@@ -160,10 +160,10 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
             Label("Tanggal")
             OutlinedCard(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.DateRange, null, tint = GktGreen)
+                    Icon(Icons.Filled.DateRange, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
                     Text(tanggalPanjang(date), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text("Ubah", color = GktGreen, fontWeight = FontWeight.SemiBold)
+                    Text("Ubah", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -176,7 +176,7 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
                 OutlinedCard(
                     onClick = { typeId = t.id },
                     modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) GktGreen else MaterialTheme.colorScheme.outlineVariant),
+                    border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +184,7 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
                                 Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
                                 if (t.countOnly) Text("Hanya jumlah hadir", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
-                            if (sel) Icon(Icons.Filled.CheckCircle, null, tint = GktGreen)
+                            if (sel) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                         }
                         // Ibadah Umum: pilih kebaktian (KU I / KU II / Gabungan) langsung di bawah namanya.
                         if (sel && t.umum && profile?.kebaktian?.isNotEmpty() == true) {
@@ -262,7 +262,7 @@ private fun UltahCard(vm: AppViewModel) {
                     Text(
                         if (u.hariIni) "Hari ini" else tanggalPendek(u.date).substringBeforeLast(" "),
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-                        color = if (u.hariIni) GktGreen else MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = if (u.hariIni) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
             }
