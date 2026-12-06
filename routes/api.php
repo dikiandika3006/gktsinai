@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AbsenApiController;
+use App\Http\Controllers\Api\JemaatApiController;
 use Illuminate\Support\Facades\Route;
 
 // ---- Aplikasi Android absensi ----
@@ -18,4 +19,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/sesi/{session}/tamu', [AbsenApiController::class, 'addGuest'])->middleware('throttle:60,1');
     Route::delete('/sesi/{session}/tamu/{attendance}', [AbsenApiController::class, 'removeGuest']);
     Route::get('/tamu', [AbsenApiController::class, 'searchGuests']);
+
+    // Laporan kehadiran
+    Route::get('/laporan', [JemaatApiController::class, 'laporan']);
+    Route::get('/laporan/sesi/{session}', [JemaatApiController::class, 'laporanSesi']);
+    Route::get('/laporan/jemaat', [JemaatApiController::class, 'laporanJemaat']);
+
+    // Data jemaat & KK
+    Route::get('/jemaat', [JemaatApiController::class, 'members']);
+    Route::post('/jemaat', [JemaatApiController::class, 'store'])->middleware('throttle:30,1');
+    Route::get('/jemaat/{member}', [JemaatApiController::class, 'member']);
+    Route::get('/kk', [JemaatApiController::class, 'families']);
+    Route::post('/kk/{family}/kepala', [JemaatApiController::class, 'setHead']);
 });

@@ -7,7 +7,9 @@ use App\Models\ActivitySession;
 use App\Models\Attendance;
 use App\Models\Guest;
 use App\Models\User;
+use App\Models\Member;
 use App\Services\GuestCheckin;
+use App\Services\GuestConverter;
 use App\Support\Opsi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -128,10 +130,20 @@ class AbsenApiController extends AbsenController
             'source' => 'nullable|in:'.implode(',', array_keys(Opsi::SUMBER_INFO)),
             'origin_church' => 'nullable|string|max:255',
             'consent_contact' => 'nullable|boolean',
+            'jadikan_jemaat' => 'nullable|boolean',
         ]);
+        $jadikan = (bool) ($data['jadikan_jemaat'] ?? false);
+        abort_if($jadikan && ! $request->user()->can('create', Member::class), 403, 'Anda tidak boleh menambah jemaat.');
+        unset($data['jadikan_jemaat']);
         [$guest, $baru] = $checkin->record($data, $session);
 
-        return response()->json(['ok' => true, 'name' => $guest->name, 'baru' => $baru]);
+        // Centang "masukkan ke data jemaat": langsung jadi jemaat simpatisan dengan KK baru (dilengkapi nanti di web).
+        $member = null;
+        if ($jadikan && ! $guest->converted_member_id) {
+            $member = app(GuestConverter::class)->convert($guest, ['new_family_address' => $guest->city, 'membership_status' => 'simpatisan']);
+        }
+
+        return response()->json(['ok' => true, 'name' => $guest->name, 'baru' => $baru, 'member_code' => $member?->code]);
     }
 
     private function profil(User $user): array
@@ -146,6 +158,8 @@ class AbsenApiController extends AbsenController
             'types' => $types->map(fn ($t) => [
                 'id' => $t->id, 'name' => $t->name, 'count_only' => (bool) $t->count_only, 'umum' => (bool) $t->is_general_worship,
             ])->values(),
+            'akses' => JemaatApiController::akses($user),
+            'opsi' => JemaatApiController::opsi(),
             'sumber' => collect(Opsi::SUMBER_INFO)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
         ];
     }
