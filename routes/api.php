@@ -32,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Data jemaat & KK
     Route::get('/jemaat', [JemaatApiController::class, 'members']);
+    Route::get('/jemaat/keluarga', [JemaatApiController::class, 'keluarga']);
     Route::post('/jemaat', [JemaatApiController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/jemaat/{member}', [JemaatApiController::class, 'member']);
     Route::put('/jemaat/{member}', [JemaatApiController::class, 'update'])->middleware('throttle:60,1');
