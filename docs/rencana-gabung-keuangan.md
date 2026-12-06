@@ -48,10 +48,10 @@ Tidak ada lagi peran terpisah untuk Keuangan. **Satu user punya satu peran Spati
 | `super_admin` | `admin` | Semua |
 | **`bendahara`** (baru) | `bendahara` | Kelola kas, transaksi, kategori, anggaran, biaya rutin, persembahan, persepuluhan, pengajuan; lihat laporan |
 | `sekretariat` | `sekretariat` | Hanya **Kas Sekretariat**: pengajuan/LPJ, lihat persembahan & laporan sekretariat (seperti sekarang) |
-| `majelis`, `pendeta` | `viewer` | Lihat saja (usulan: sesuai user "Majelis (Viewer)" di gkt) |
+| `majelis`, `pendeta` | — | **Belum ada akses** untuk sementara; diatur ulang setelah penggabungan selesai. Peran `viewer` gkt tetap ada di kode, tapi belum dipakai peran mana pun |
 | peran lain | — | Tidak ada akses Keuangan |
 
-- Kalau user punya lebih dari satu peran, yang dipakai adalah peran Keuangan tertinggi (admin > bendahara > sekretariat > viewer).
+- Kalau user punya lebih dari satu peran, yang dipakai adalah peran Keuangan tertinggi (admin > bendahara > sekretariat).
 - Implementasinya `User::financeRole()`: dihitung dari peran Spatie, tanpa kolom baru. Matriks hak akses per modul tetap bisa diatur admin di menu Keuangan seperti sekarang.
 - **Bendahara bisa melihat data jemaat** di `/admin`, dengan akses lihat setara sekretariat (detail final mengikuti `HakAkses`).
 - **Ikon pintasan "Keuangan"** ada di banner dashboard `/admin` dan di sidebar. Ikon ini tampil untuk siapa pun yang punya peran Keuangan, dan paling menonjol untuk bendahara.
@@ -119,7 +119,7 @@ Selama Tahap 1–3, gkt.cattleyaapp.com tetap menjadi tempat input. Begitu Tahap
 5. ✅ Pindah segera setelah siap (tanpa masa paralel panjang), karena semua data dipindah dan dicocokkan.
 6. ✅ Deploy dibuat otomatis (Tahap 0).
 
-Masih perlu konfirmasi: pemetaan `majelis`/`pendeta` → `viewer` (lihat saja) di tabel bagian 4.
+7. ✅ Majelis & Pendeta belum boleh melihat Keuangan dulu; perannya diatur lagi setelah penggabungan. User "Majelis (Viewer)" di gkt tidak dipetakan.
 
 ## 8. Aturan kerja selama penggabungan
 
