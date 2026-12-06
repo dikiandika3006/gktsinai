@@ -26,6 +26,9 @@
         <env name="DB_CONNECTION" value="mysql"/>
         <env name="DB_DATABASE" value="gktsinai_test"/>
         <env name="SIJ_GEOCODE_ON_SAVE" value="false"/>
+        <env name="SIJ_ADMIN_USERNAME" value="admin"/>
+        <env name="SIJ_ADMIN_EMAIL" value="admin@gktsinai.test"/>
+        <env name="SIJ_ADMIN_PASSWORD" value="password"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="null"/>
