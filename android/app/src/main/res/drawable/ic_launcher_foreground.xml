@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Logo GKT di tengah zona aman ikon adaptif (66dp dari 108dp). -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:inset="28dp">
-    <bitmap
-        android:gravity="center"
-        android:src="@drawable/logo_gkt" />
-</inset>
+<!-- Logo GKT 432 px (108dp @4x), logo setinggi ~68% agar tetap utuh di masker bulat/squircle. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="fill"
+    android:src="@drawable/ic_launcher_logo" />
