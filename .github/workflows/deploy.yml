@@ -74,6 +74,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_mysql, zip, gd, xml, bcmath, fileinfo
+          tools: composer:v2
+          coverage: none
+
+      # Composer dulu: tema Filament (resources/css/filament) meng-import CSS dari vendor/.
+      - name: Install backend (production)
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -83,16 +94,6 @@ jobs:
         run: |
           npm ci
           npm run build
-
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: mbstring, intl, pdo_mysql, zip, gd, xml, bcmath, fileinfo
-          tools: composer:v2
-          coverage: none
-
-      - name: Install backend (production)
-        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
 
       - name: Siapkan branch deploy
         run: |
