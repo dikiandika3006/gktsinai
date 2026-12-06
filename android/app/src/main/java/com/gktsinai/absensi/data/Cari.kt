@@ -38,34 +38,6 @@ object Cari {
     fun kata(query: String): List<Kata> =
         dasar(query).trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { Kata(it, fonetik(it)) }
 
-    private val kataRegex = Regex("[\\p{L}\\p{N}]+")
-
-    /** Bagian [teks] yang cocok dengan pencarian, untuk disorot: potongan persis, kata yang sebunyi, atau huruf inisial. */
-    fun rentang(teks: String, kata: List<Kata>): List<IntRange> {
-        if (kata.isEmpty() || teks.isEmpty()) return emptyList()
-        val low = dasar(teks).takeIf { it.length == teks.length } ?: teks.lowercase()
-        val words = kataRegex.findAll(low).toList()
-        val hasil = mutableListOf<IntRange>()
-        kata.forEach { k ->
-            var ada = false
-            var i = low.indexOf(k.asli)
-            while (i >= 0) {
-                hasil += i until i + k.asli.length
-                ada = true
-                i = low.indexOf(k.asli, i + 1)
-            }
-            if (!ada && k.asli.length >= 3 && k.bunyi.isNotEmpty()) {
-                words.filter { fonetik(it.value).contains(k.bunyi) }.forEach { hasil += it.range; ada = true }
-            }
-            if (!ada && kata.size == 1 && k.asli.length in 2..5 && k.asli.all { it.isLetter() } &&
-                words.joinToString("") { it.value.take(1) }.startsWith(k.asli)
-            ) {
-                words.take(k.asli.length).forEach { hasil += it.range.first..it.range.first }
-            }
-        }
-        return hasil
-    }
-
     /**
      * Peringkat kecocokan (kecil = lebih cocok), null bila tidak cocok.
      * 0 nama diawali kata pertama · 1 cocok persis · 2 cocok bunyi · 3 cocok inisial.

@@ -63,9 +63,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -306,8 +303,8 @@ private fun FamilyCard(g: FamilyGroup, st: AbsenState, tokens: List<Cari.Kata>, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(sorot("Keluarga ${g.head}", tokens), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(sorot(listOfNotNull(g.code, "$hadir/${g.members.size} hadir").joinToString(" · "), tokens), style = MaterialTheme.typography.labelSmall, color = Muted)
+                    Text("Keluarga ${g.head}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(g.code, "$hadir/${g.members.size} hadir").joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Muted)
                 }
                 if (belum > 0) {
                     TextButton(onClick = { onAll(g.members) }) { Text("Centang semua ($belum)", fontWeight = FontWeight.SemiBold) }
@@ -322,13 +319,6 @@ private fun FamilyCard(g: FamilyGroup, st: AbsenState, tokens: List<Cari.Kata>, 
     }
 }
 
-private val Sorotan = SpanStyle(background = GktGold.copy(alpha = .38f), fontWeight = FontWeight.Bold, color = GktGreenDark)
-
-/** Teks dengan bagian yang cocok pencarian diberi latar emas. */
-private fun sorot(teks: String, tokens: List<Cari.Kata>): AnnotatedString = buildAnnotatedString {
-    append(teks)
-    Cari.rentang(teks, tokens).forEach { r -> addStyle(Sorotan, r.first, r.last + 1) }
-}
 
 @Composable
 private fun SectionHead(text: String) {
@@ -352,21 +342,27 @@ private fun MemberRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (hadir) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .45f) else Color.Transparent)
+            .background(
+                when {
+                    hadir -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = .45f)
+                    highlight -> GktGold.copy(alpha = .22f)
+                    else -> Color.Transparent
+                },
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                sorot(m.name + (m.alias?.let { " ($it)" } ?: ""), tokens),
+                m.name + (m.alias?.let { " ($it)" } ?: ""),
                 style = MaterialTheme.typography.bodyLarge, fontWeight = if (hadir || highlight) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             // Di dalam kotak keluarga, nama KK sudah tampil di judul kotak.
             val kk = if (inFamily) null else m.familyHead?.takeIf { it != m.name }?.let { "KK $it" }
             val info = listOfNotNull(m.code, kk, m.region, if (m.pasif) "pasif" else null)
-            Text(sorot(info.joinToString(" · "), tokens), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(info.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         when {
