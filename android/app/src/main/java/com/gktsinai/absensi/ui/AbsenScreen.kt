@@ -63,6 +63,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -106,6 +109,11 @@ fun AbsenScreen(vm: AppViewModel, st: AbsenState, snackbar: @Composable () -> Un
                 },
                 actions = {
                     if (!st.info.countOnly) {
+                        TextButton(onClick = { showScan = true }, enabled = st.members.isNotEmpty()) {
+                            Icon(painterResource(R.drawable.ic_qr_scan), null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Scan", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        }
                         TextButton(onClick = { showGuest = true }) {
                             Icon(Icons.Filled.Add, null, tint = Color.White)
                             Text("Tamu", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -132,7 +140,7 @@ fun AbsenScreen(vm: AppViewModel, st: AbsenState, snackbar: @Composable () -> Un
                     }
                 }
             } else {
-                MemberList(vm, st) { showScan = true }
+                MemberList(vm, st)
             }
         }
     }
@@ -151,7 +159,7 @@ private fun SyncBar(st: AbsenState) {
 }
 
 @Composable
-private fun MemberList(vm: AppViewModel, st: AbsenState, onScan: () -> Unit) {
+private fun MemberList(vm: AppViewModel, st: AbsenState) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.Semua) }
     var hapusTamu by remember { mutableStateOf<GuestItem?>(null) }
@@ -208,11 +216,6 @@ private fun MemberList(vm: AppViewModel, st: AbsenState, onScan: () -> Unit) {
                 st.others.size.takeIf { it > 0 }?.let { "$it di kebaktian lain" },
             )
             Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Muted)
-        }
-        Button(onClick = onScan, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
-            Icon(painterResource(R.drawable.ic_qr_scan), null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Scan kartu", fontWeight = FontWeight.SemiBold)
         }
     }
     OutlinedTextField(
@@ -303,8 +306,8 @@ private fun FamilyCard(g: FamilyGroup, st: AbsenState, tokens: List<Cari.Kata>, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Keluarga ${g.head}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(g.code, "$hadir/${g.members.size} hadir").joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = Muted)
+                    Text(sorot("Keluarga ${g.head}", tokens), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sorot(listOfNotNull(g.code, "$hadir/${g.members.size} hadir").joinToString(" · "), tokens), style = MaterialTheme.typography.labelSmall, color = Muted)
                 }
                 if (belum > 0) {
                     TextButton(onClick = { onAll(g.members) }) { Text("Centang semua ($belum)", fontWeight = FontWeight.SemiBold) }
@@ -314,9 +317,17 @@ private fun FamilyCard(g: FamilyGroup, st: AbsenState, tokens: List<Cari.Kata>, 
         g.members.forEachIndexed { i, m ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
             val cocok = tokens.isNotEmpty() && Cari.peringkat(m, tokens) != null
-            MemberRow(m, st.present[m.id], st.others[m.id], highlight = cocok, inFamily = g.members.size > 1, onClick = { onTap(m) })
+            MemberRow(m, st.present[m.id], st.others[m.id], tokens = if (cocok) tokens else emptyList(), inFamily = g.members.size > 1, onClick = { onTap(m) })
         }
     }
+}
+
+private val Sorotan = SpanStyle(background = GktGold.copy(alpha = .38f), fontWeight = FontWeight.Bold, color = GktGreenDark)
+
+/** Teks dengan bagian yang cocok pencarian diberi latar emas. */
+private fun sorot(teks: String, tokens: List<Cari.Kata>): AnnotatedString = buildAnnotatedString {
+    append(teks)
+    Cari.rentang(teks, tokens).forEach { r -> addStyle(Sorotan, r.first, r.last + 1) }
 }
 
 @Composable
@@ -332,11 +343,12 @@ private fun MemberRow(
     m: Member,
     hadirAt: String?,
     otherKebaktian: String?,
-    highlight: Boolean = false,
+    tokens: List<Cari.Kata> = emptyList(),
     inFamily: Boolean = false,
     onClick: () -> Unit,
 ) {
     val hadir = hadirAt != null
+    val highlight = tokens.isNotEmpty()
     Row(
         Modifier
             .fillMaxWidth()
@@ -347,15 +359,14 @@ private fun MemberRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                m.name + (m.alias?.let { " ($it)" } ?: ""),
+                sorot(m.name + (m.alias?.let { " ($it)" } ?: ""), tokens),
                 style = MaterialTheme.typography.bodyLarge, fontWeight = if (hadir || highlight) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (highlight && !hadir) GktGreenDark else Color.Unspecified,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             // Di dalam kotak keluarga, nama KK sudah tampil di judul kotak.
             val kk = if (inFamily) null else m.familyHead?.takeIf { it != m.name }?.let { "KK $it" }
             val info = listOfNotNull(m.code, kk, m.region, if (m.pasif) "pasif" else null)
-            Text(info.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sorot(info.joinToString(" · "), tokens), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         when {
