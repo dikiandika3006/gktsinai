@@ -241,6 +241,36 @@ class JemaatApiController extends Controller
         ]);
     }
 
+    /** Daftar jemaat dikelompokkan per keluarga (KK), urut nama kepala keluarga. */
+    public function keluarga(Request $request)
+    {
+        $u = $request->user();
+        abort_unless($u->can('viewAny', Member::class), 403, 'Anda tidak memiliki akses data jemaat.');
+        $page = $request->query('page', 1);
+        $terlihat = fn ($q) => $q->visibleTo($u)->tercatat();
+        $p = Family::query()
+            ->whereIn('id', Member::query()->tap($terlihat)->search($request->query('q'))->whereNotNull('family_id')->select('family_id'))
+            ->with(['region:id,name', 'members' => fn ($q) => $q->tap($terlihat)
+                ->orderByRaw("family_relation = 'kepala' DESC")->orderBy('birth_date')
+                ->select(['id', 'code', 'name', 'family_id', 'family_relation', 'birth_date', 'activity_status'])])
+            ->orderBy(Member::select('name')->whereColumn('members.id', 'families.head_member_id')->limit(1))
+            ->orderBy('code')
+            ->simplePaginate(30, ['id', 'code', 'head_member_id', 'region_id', 'address'], 'page', $page);
+
+        return response()->json([
+            'data' => collect($p->items())->map(fn (Family $f) => [
+                'id' => $f->id, 'code' => $f->code, 'region' => $f->region?->name, 'address' => $f->address,
+                'members' => $f->members->map(fn (Member $m) => [
+                    'id' => $m->id, 'code' => $m->code, 'name' => $m->name,
+                    'is_head' => $m->id === $f->head_member_id,
+                    'relation' => $m->id === $f->head_member_id ? 'Kepala keluarga' : (Opsi::HUBUNGAN[$m->family_relation] ?? $m->family_relation),
+                    'age' => $m->birth_date?->age, 'pasif' => $m->activity_status === 'pasif',
+                ])->values(),
+            ]),
+            'next' => $p->hasMorePages(),
+        ]);
+    }
+
     public function member(Request $request, Member $member)
     {
         $u = $request->user();

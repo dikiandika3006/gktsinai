@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gktsinai.absensi.AppViewModel
+import com.gktsinai.absensi.data.FamilyGroup
 import com.gktsinai.absensi.data.MemberRow
 import com.gktsinai.absensi.data.PerhatianRow
 import kotlinx.coroutines.delay
@@ -64,12 +67,22 @@ fun JemaatScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
     var next by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var mode by rememberSaveable { mutableIntStateOf(0) } // 0 = semua, 1 = perlu perhatian
+    var perKeluarga by rememberSaveable { mutableStateOf(true) } // default: dikelompokkan per KK
+    var kel by remember { mutableStateOf<List<FamilyGroup>>(emptyList()) }
 
-    LaunchedEffect(cari, vm.memberVersion) {
-        if (cari.isNotEmpty()) delay(350)
+    suspend fun muat(hal: Int) {
         loading = true
-        vm.members(cari.trim(), 1)?.let { (r, n) -> rows = r; next = n; page = 1 }
+        if (perKeluarga) {
+            vm.keluarga(cari.trim(), hal)?.let { (r, n) -> kel = if (hal == 1) r else kel + r; next = n; page = hal }
+        } else {
+            vm.members(cari.trim(), hal)?.let { (r, n) -> rows = if (hal == 1) r else rows + r; next = n; page = hal }
+        }
         loading = false
+    }
+
+    LaunchedEffect(cari, vm.memberVersion, perKeluarga) {
+        if (cari.isNotEmpty()) delay(350)
+        muat(1)
     }
 
     Scaffold(
@@ -106,21 +119,23 @@ fun JemaatScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
                         singleLine = true, shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     )
+                    Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = perKeluarga, onClick = { perKeluarga = true }, label = { Text("Per keluarga") })
+                        FilterChip(selected = !perKeluarga, onClick = { perKeluarga = false }, label = { Text("Per orang") })
+                    }
                 }
-                if (!loading && rows.isEmpty()) {
+                if (!loading && (if (perKeluarga) kel.isEmpty() else rows.isEmpty())) {
                     item { Text(if (cari.isBlank()) "Belum ada data jemaat." else "Tidak ada jemaat dengan nama itu.", color = Muted, modifier = Modifier.padding(8.dp)) }
                 }
-                items(rows, key = { it.id }) { m -> MemberRowItem(m) { vm.openMember(m.id) } }
+                if (perKeluarga) {
+                    items(kel, key = { "kk" + it.id }) { f -> KeluargaItem(f, cari.trim()) { vm.openMember(it) } }
+                } else {
+                    items(rows, key = { it.id }) { m -> MemberRowItem(m) { vm.openMember(m.id) } }
+                }
                 if (next) {
                     item {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            TextButton(enabled = !loading, onClick = {
-                                scope.launch {
-                                    loading = true
-                                    vm.members(cari.trim(), page + 1)?.let { (r, n) -> rows = rows + r; next = n; page++ }
-                                    loading = false
-                                }
-                            }) { Text("Muat lebih banyak") }
+                            TextButton(enabled = !loading, onClick = { scope.launch { muat(page + 1) } }) { Text("Muat lebih banyak") }
                         }
                     }
                 }
@@ -152,6 +167,43 @@ private fun PerhatianList(vm: AppViewModel) {
                     style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             HorizontalDivider()
+        }
+    }
+}
+
+/** Kartu satu keluarga: kepala di atas, anggota di bawahnya; nama yang cocok pencarian ditebalkan. */
+@Composable
+private fun KeluargaItem(f: FamilyGroup, cari: String, onOpen: (Int) -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text(listOfNotNull(f.code?.let { "KK $it" }, f.region).joinToString(" · ").ifEmpty { "KK" },
+                style = MaterialTheme.typography.labelMedium, color = Muted)
+            f.members.forEachIndexed { i, m ->
+                if (i > 0) HorizontalDivider()
+                val cocok = cari.isNotEmpty() && (m.name.contains(cari, true) || m.code?.contains(cari, true) == true)
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpen(m.id) }.padding(start = if (m.isHead) 0.dp else 14.dp, top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(m.name, style = if (m.isHead) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (m.isHead || cocok) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (cocok) GktGreen else Color.Unspecified, modifier = Modifier.weight(1f, fill = false))
+                            if (m.isHead) {
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.Filled.Star, "Kepala keluarga", tint = GktGold, modifier = Modifier.size(16.dp))
+                            }
+                            if (m.pasif) {
+                                Spacer(Modifier.width(6.dp))
+                                Badge("Pasif", MaterialTheme.colorScheme.surfaceVariant, Muted)
+                            }
+                        }
+                        Text(listOfNotNull(m.relation, m.age?.let { "$it th" }, m.code).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                }
+            }
         }
     }
 }

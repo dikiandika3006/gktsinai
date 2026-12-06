@@ -411,7 +411,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         o.optJSONArray("data").objects().map(com.gktsinai.absensi.data.MemberRow::from) to o.optBoolean("next")
     }
 
-    suspend fun member(id: Int): com.gktsinai.absensi.data.MemberDetail? = fetch { com.gktsinai.absensi.data.MemberDetail.from(api.get("jemaat/$id")) }
+    suspend fun keluarga(cari: String, page: Int): Pair<List<com.gktsinai.absensi.data.FamilyGroup>, Boolean>? = fetch {
+        val o = api.get("jemaat/keluarga?" + q("q" to cari, "page" to page))
+        o.optJSONArray("data").objects().map(com.gktsinai.absensi.data.FamilyGroup::from) to o.optBoolean("next")
+    }
+
+    suspend fun member(id: Int):com.gktsinai.absensi.data.MemberDetail? = fetch { com.gktsinai.absensi.data.MemberDetail.from(api.get("jemaat/$id")) }
 
     suspend fun families(cari: String): List<com.gktsinai.absensi.data.FamilyFound> = fetch {
         api.getArray("kk?" + q("q" to cari)).objects().map {

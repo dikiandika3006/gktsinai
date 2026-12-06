@@ -87,6 +87,21 @@ data class MemberRow(
     }
 }
 
+/** Satu KK pada daftar jemaat per keluarga. */
+data class FamilyGroup(val id: Int, val code: String?, val region: String?, val address: String?, val members: List<FamilyGroupMember>) {
+    companion object {
+        fun from(o: JSONObject) = FamilyGroup(
+            o.getInt("id"), o.str("code"), o.str("region"), o.str("address"),
+            o.optJSONArray("members").objects().map {
+                FamilyGroupMember(it.getInt("id"), it.str("code"), it.optString("name"), it.optBoolean("is_head"),
+                    it.str("relation"), if (it.isNull("age")) null else it.optInt("age"), it.optBoolean("pasif"))
+            },
+        )
+    }
+}
+
+data class FamilyGroupMember(val id: Int, val code: String?, val name: String, val isHead: Boolean, val relation: String?, val age: Int?, val pasif: Boolean)
+
 data class FamilyMember(val id: Int, val name: String, val age: Int?, val relation: String?, val isHead: Boolean)
 
 data class FamilyInfo(

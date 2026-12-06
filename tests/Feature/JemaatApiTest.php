@@ -41,6 +41,23 @@ class JemaatApiTest extends TestCase
         $this->postJson('/api/jemaat', ['name' => 'X'], $p)->assertForbidden();
     }
 
+    public function test_daftar_per_keluarga(): void
+    {
+        $h = $this->h();
+        $f = Family::whereNotNull('head_member_id')->has('members', '>=', 2)->firstOrFail();
+        $anggota = Member::where('family_id', $f->id)->where('id', '!=', $f->head_member_id)->tercatat()->firstOrFail();
+
+        $res = $this->getJson('/api/jemaat/keluarga?q='.urlencode($anggota->name), $h)->assertOk()->json();
+        $kk = collect($res['data'])->firstWhere('id', $f->id);
+        $this->assertNotNull($kk);
+        // Kepala keluarga di urutan pertama, anggota lain ikut tampil walau tidak cocok pencarian.
+        $this->assertSame($f->head_member_id, $kk['members'][0]['id']);
+        $this->assertTrue($kk['members'][0]['is_head']);
+        $this->assertContains($anggota->id, array_column($kk['members'], 'id'));
+
+        $this->getJson('/api/jemaat/keluarga', $this->h('absensi'))->assertForbidden();
+    }
+
     public function test_laporan_ibadah_umum_per_minggu(): void
     {
         $h = $this->h();
