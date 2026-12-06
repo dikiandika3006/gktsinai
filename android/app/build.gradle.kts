@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -17,6 +19,17 @@ android {
         versionName = "1.0"
     }
 
+    // Kunci tanda tangan release: android/keystore.properties (tidak di-commit; WAJIB di-backup).
+    val ks = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use(::load) } }
+    signingConfigs {
+        if (ks != null) create("release") {
+            storeFile = rootProject.file(ks.getProperty("storeFile"))
+            storePassword = ks.getProperty("storePassword")
+            keyAlias = ks.getProperty("keyAlias")
+            keyPassword = ks.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         debug {
             // Langsung ke server online. Untuk tes ke laptop: ganti alamat server di layar login.
@@ -24,6 +37,7 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
+            if (ks != null) signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "DEFAULT_SERVER", "\"https://gktsinai.cattleyaapp.com\"")
             optimization {
                 enable = true
