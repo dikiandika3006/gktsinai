@@ -155,6 +155,18 @@ fun GuestScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, onClose: () 
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp),
                     )
                 }
+                if (vm.profile?.tambahJemaat == true) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Checkbox(checked = form.jadikanJemaat, onCheckedChange = { form = form.copy(jadikanJemaat = it) })
+                        Column(Modifier.padding(top = 12.dp)) {
+                            Text("Masukkan juga ke data jemaat", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Tercatat sebagai simpatisan dengan KK baru. Data lain (tanggal lahir, KK, dll.) bisa dilengkapi berikutnya.",
+                                style = MaterialTheme.typography.bodySmall, color = Muted,
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Button(
                     onClick = { scope.launch { if (vm.addGuest(null, form)) onClose() } },

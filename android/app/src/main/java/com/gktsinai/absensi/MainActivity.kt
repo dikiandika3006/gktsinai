@@ -14,7 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.gktsinai.absensi.ui.AbsenScreen
 import com.gktsinai.absensi.ui.AbsensiTheme
-import com.gktsinai.absensi.ui.HomeScreen
+import com.gktsinai.absensi.ui.MainTabs
 import com.gktsinai.absensi.ui.LoginScreen
 
 class MainActivity : ComponentActivity() {
@@ -39,7 +39,7 @@ fun App(vm: AppViewModel) {
     val host = @Composable { SnackbarHost(snackbar, Modifier.imePadding()) }
     when (vm.screen) {
         Screen.Login -> LoginScreen(vm, host)
-        Screen.Home -> HomeScreen(vm, host)
-        Screen.Absen -> vm.absen?.let { AbsenScreen(vm, it, host) } ?: HomeScreen(vm, host)
+        Screen.Home -> MainTabs(vm, host)
+        Screen.Absen -> vm.absen?.let { AbsenScreen(vm, it, host) } ?: MainTabs(vm, host)
     }
 }

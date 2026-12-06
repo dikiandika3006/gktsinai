@@ -64,7 +64,7 @@ import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
+fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boolean = true) {
     val profile = vm.profile
     val types = profile?.types.orEmpty()
     var typeId by rememberSaveable { mutableStateOf(vm.store.lastTypeId.takeIf { id -> types.any { it.id == id } } ?: types.firstOrNull()?.id) }
@@ -108,7 +108,7 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
             )
         },
         bottomBar = {
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(16.dp)) {
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).then(if (navInset) Modifier.navigationBarsPadding() else Modifier).padding(16.dp)) {
                 Button(
                     onClick = { type?.let { vm.openSession(it, date, kebaktian) } },
                     enabled = type != null && !vm.busy,

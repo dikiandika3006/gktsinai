@@ -12,20 +12,132 @@ data class Profile(
     val kebaktian: List<String>,
     val types: List<ActivityTypeItem>,
     val sumber: List<Pair<String, String>>,
+    /** Hak akses fitur (mengikuti peran di web). */
+    val aksesLaporan: Boolean,
+    val aksesJemaat: Boolean,
+    val tambahJemaat: Boolean,
+    /** Pilihan form jemaat: (key, label). */
+    val kelamin: List<Pair<String, String>>,
+    val hubungan: List<Pair<String, String>>,
+    val keanggotaan: List<Pair<String, String>>,
+    val wilayah: List<Pair<String, String>>,
 ) {
     companion object {
-        fun from(o: JSONObject) = Profile(
-            userName = o.optJSONObject("user")?.optString("name").orEmpty(),
-            church = o.optString("church"),
-            today = o.optString("today"),
-            kebaktian = o.optJSONArray("kebaktian").strings(),
-            types = o.optJSONArray("types").objects().map {
-                ActivityTypeItem(it.getInt("id"), it.optString("name"), it.optBoolean("count_only"), it.optBoolean("umum"))
-            },
-            sumber = o.optJSONArray("sumber").objects().map { it.optString("key") to it.optString("label") },
+        fun from(o: JSONObject): Profile {
+            val akses = o.optJSONObject("akses")
+            val opsi = o.optJSONObject("opsi")
+            return Profile(
+                userName = o.optJSONObject("user")?.optString("name").orEmpty(),
+                church = o.optString("church"),
+                today = o.optString("today"),
+                kebaktian = o.optJSONArray("kebaktian").strings(),
+                types = o.optJSONArray("types").objects().map {
+                    ActivityTypeItem(it.getInt("id"), it.optString("name"), it.optBoolean("count_only"), it.optBoolean("umum"))
+                },
+                sumber = o.optJSONArray("sumber").pairs(),
+                aksesLaporan = akses?.optBoolean("laporan") == true,
+                aksesJemaat = akses?.optBoolean("jemaat") == true,
+                tambahJemaat = akses?.optBoolean("tambah_jemaat") == true,
+                kelamin = opsi?.optJSONArray("kelamin").pairs(),
+                hubungan = opsi?.optJSONArray("hubungan").pairs(),
+                keanggotaan = opsi?.optJSONArray("keanggotaan").pairs(),
+                wilayah = opsi?.optJSONArray("wilayah").pairs(),
+            )
+        }
+    }
+}
+
+// ---------------- Laporan ----------------
+
+data class LapSesi(
+    val id: Int, val date: String, val ibadah: String, val kebaktian: String?,
+    val jemaat: Int, val tamu: Int, val manual: Int?, val total: Int,
+) {
+    val judul get() = listOfNotNull(ibadah, kebaktian).joinToString(" · ")
+
+    companion object {
+        fun from(o: JSONObject) = LapSesi(
+            o.getInt("id"), o.optString("date"), o.optString("ibadah"), o.str("kebaktian"),
+            o.optInt("jemaat"), o.optInt("tamu"), if (o.isNull("manual")) null else o.optInt("manual"), o.optInt("total"),
         )
     }
 }
+
+data class Laporan(val sesi: List<LapSesi>, val rata: Double, val tamu: Int)
+
+data class Hadirin(val id: Int?, val name: String, val sub: String?, val at: String?)
+
+data class LapSesiDetail(val judul: String, val date: String, val manual: Int?, val jemaat: List<Hadirin>, val tamu: List<Hadirin>)
+
+data class LapJemaat(val id: Int, val name: String, val code: String?, val region: String?, val hadir: Int, val pct: Int)
+
+// ---------------- Jemaat ----------------
+
+data class MemberRow(
+    val id: Int, val code: String?, val name: String, val alias: String?, val kk: String?, val kepala: String?,
+    val isHead: Boolean, val region: String?, val status: String?, val pasif: Boolean,
+) {
+    companion object {
+        fun from(o: JSONObject) = MemberRow(
+            o.getInt("id"), o.str("code"), o.optString("name"), o.str("alias"), o.str("kk"), o.str("kepala"),
+            o.optBoolean("is_head"), o.str("region"), o.str("status"), o.optBoolean("pasif"),
+        )
+    }
+}
+
+data class FamilyMember(val id: Int, val name: String, val age: Int?, val relation: String?, val isHead: Boolean)
+
+data class FamilyInfo(
+    val id: Int, val code: String?, val address: String?, val region: String?, val headId: Int?,
+    val bisaUbah: Boolean, val members: List<FamilyMember>,
+)
+
+data class Kedatangan(val date: String, val ibadah: String?, val kebaktian: String?, val at: String?)
+
+data class MemberDetail(
+    val id: Int, val code: String?, val name: String, val alias: String?, val gender: String?, val birthDate: String?,
+    val age: Int?, val phone: String?, val status: String?, val pasif: Boolean, val relation: String?,
+    val family: FamilyInfo?, val hadir: Int, val dari: Int, val terakhir: String?, val riwayat: List<Kedatangan>,
+) {
+    companion object {
+        fun from(o: JSONObject): MemberDetail {
+            val f = o.optJSONObject("family")
+            val r = o.optJSONObject("ringkas")
+            return MemberDetail(
+                id = o.getInt("id"), code = o.str("code"), name = o.optString("name"), alias = o.str("alias"),
+                gender = o.str("gender"), birthDate = o.str("birth_date"), age = if (o.isNull("age")) null else o.optInt("age"),
+                phone = o.str("phone"), status = o.str("status"), pasif = o.optBoolean("pasif"), relation = o.str("relation"),
+                family = f?.let {
+                    FamilyInfo(
+                        it.getInt("id"), it.str("code"), it.str("address"), it.str("region"),
+                        if (it.isNull("head_id")) null else it.optInt("head_id"), it.optBoolean("bisa_ubah"),
+                        it.optJSONArray("members").objects().map { m ->
+                            FamilyMember(m.getInt("id"), m.optString("name"), if (m.isNull("age")) null else m.optInt("age"), m.str("relation"), m.optBoolean("is_head"))
+                        },
+                    )
+                },
+                hadir = r?.optInt("hadir") ?: 0, dari = r?.optInt("dari") ?: 0, terakhir = r?.str("terakhir"),
+                riwayat = o.optJSONArray("riwayat").objects().map { Kedatangan(it.optString("date"), it.str("ibadah"), it.str("kebaktian"), it.str("at")) },
+            )
+        }
+    }
+}
+
+/** Hasil pencarian KK untuk menggabungkan jemaat baru. */
+data class FamilyFound(val id: Int, val code: String?, val kepala: String?, val region: String?, val anggota: Int)
+
+/** Isian form jemaat baru. familyId null = KK baru (jemaat ini jadi kepala). */
+data class MemberForm(
+    val name: String = "",
+    val gender: String? = null,
+    val birthDate: String? = null,
+    val phone: String = "",
+    val status: String = "simpatisan",
+    val family: FamilyFound? = null,
+    val relation: String? = null,
+    val address: String = "",
+    val regionId: String? = null,
+)
 
 data class SessionInfo(
     val id: Int,
@@ -85,6 +197,8 @@ data class GuestForm(
     val source: String? = null,
     val originChurch: String = "",
     val consent: Boolean = false,
+    /** Langsung dimasukkan ke data jemaat (simpatisan, KK baru). */
+    val jadikanJemaat: Boolean = false,
 )
 
 /** Satu centang/batal-centang yang belum terkirim ke server. */
@@ -99,6 +213,9 @@ data class PendingOp(val memberId: Int, val at: String, val undo: Boolean) {
 fun JSONObject.str(name: String): String? = if (isNull(name)) null else optString(name).takeIf { it.isNotBlank() }
 
 fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+
+/** [{key, label}] menjadi pasangan (key, label). */
+fun JSONArray?.pairs(): List<Pair<String, String>> = objects().map { it.optString("key") to it.optString("label") }
 
 fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }
 

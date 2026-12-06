@@ -37,6 +37,9 @@ sealed interface Screen {
     data object Absen : Screen
 }
 
+/** Menu bawah. */
+enum class Tab { Absen, Laporan, Jemaat }
+
 data class AbsenState(
     val info: SessionInfo,
     val loading: Boolean = true,
@@ -51,9 +54,6 @@ data class AbsenState(
     val manualCount: Int? = null,
 )
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
-    val store = Store(app)
-    private val api = Api(store)
 sealed interface ScanResult {
     data class Ok(val name: String) : ScanResult
     data class Already(val name: String, val at: String?) : ScanResult
@@ -61,6 +61,9 @@ sealed interface ScanResult {
     data class Unknown(val code: String) : ScanResult
 }
 
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    val store = Store(app)
+    private val api = Api(store)
 
     var screen by mutableStateOf<Screen>(if (store.token != null && store.profileJson != null) Screen.Home else Screen.Login)
         private set
@@ -134,6 +137,9 @@ sealed interface ScanResult {
         profile = null
         absen = null
         screen = Screen.Login
+        tab = Tab.Absen
+        memberStack = emptyList()
+        addingMember = false
     }
 
     private fun forceLogout() {
@@ -142,6 +148,9 @@ sealed interface ScanResult {
         profile = null
         absen = null
         screen = Screen.Login
+        tab = Tab.Absen
+        memberStack = emptyList()
+        addingMember = false
         say("Sesi login berakhir, silakan masuk lagi.")
     }
 
@@ -235,15 +244,6 @@ sealed interface ScanResult {
         return baru.size
     }
 
-    // ---------------- Tamu ----------------
-
-    suspend fun searchGuests(q: String): List<GuestFound> = try {
-        val arr = api.getArray("tamu?q=" + java.net.URLEncoder.encode(q, "UTF-8"))
-        arr.objects().map { GuestFound(it.getInt("id"), it.optString("name"), it.str("city"), it.str("phone"), it.optInt("visits")) }
-    } catch (e: ApiException) {
-        handle(e)
-        emptyList()
-    }
     /**
      * Hasil pindai kartu QR. Isi QR = kode jemaat (mis. SIB0012) atau kode KK (seluruh keluarga dicentang).
      * Pindai tidak pernah membatalkan centang, jadi aman bila kartu terpindai dua kali.
@@ -266,6 +266,15 @@ sealed interface ScanResult {
         return ScanResult.Unknown(raw)
     }
 
+    // ---------------- Tamu ----------------
+
+    suspend fun searchGuests(q: String): List<GuestFound> = try {
+        val arr = api.getArray("tamu?q=" + java.net.URLEncoder.encode(q, "UTF-8"))
+        arr.objects().map { GuestFound(it.getInt("id"), it.optString("name"), it.str("city"), it.str("phone"), it.optInt("visits")) }
+    } catch (e: ApiException) {
+        handle(e)
+        emptyList()
+    }
 
     /** @return true bila berhasil (layar tamu ditutup). */
     suspend fun addGuest(existingId: Int?, form: GuestForm?): Boolean {
@@ -283,11 +292,19 @@ sealed interface ScanResult {
                 form.cameWith.trim().takeIf { it.isNotEmpty() }?.let { body.put("came_with", it) }
                 form.originChurch.trim().takeIf { it.isNotEmpty() }?.let { body.put("origin_church", it) }
                 form.source?.let { body.put("source", it) }
+                if (form.jadikanJemaat) body.put("jadikan_jemaat", true)
             }
             val o = api.post("sesi/${st.info.id}/tamu", body)
             val nama = o.optString("name")
-            say(if (o.optBoolean("baru")) "Tamu baru $nama tercatat hadir." else "$nama tercatat hadir (kunjungan ulang).")
-            pull()
+            val kode = o.str("member_code")
+            if (kode != null) {
+                say("$nama tercatat hadir dan masuk data jemaat ($kode).")
+                memberVersion++
+                loadFull() // jemaat baru perlu ikut di daftar absen
+            } else {
+                say(if (o.optBoolean("baru")) "Tamu baru $nama tercatat hadir." else "$nama tercatat hadir (kunjungan ulang).")
+                pull()
+            }
             true
         } catch (e: ApiException) {
             handle(e)
@@ -321,6 +338,119 @@ sealed interface ScanResult {
             pull()
         } catch (e: ApiException) {
             handle(e)
+        }
+    }
+
+    // ---------------- Menu bawah: Laporan & Jemaat ----------------
+
+    var tab by mutableStateOf(Tab.Absen)
+
+    /** Layar detail jemaat yang sedang dibuka (di atas menu). */
+    var memberStack by mutableStateOf(listOf<Int>())
+        private set
+
+    fun openMember(id: Int) { memberStack = memberStack + id }
+
+    fun closeMember() { memberStack = memberStack.dropLast(1) }
+
+    var addingMember by mutableStateOf(false)
+
+    /** Naik setiap ada perubahan data jemaat, agar daftar dimuat ulang. */
+    var memberVersion by mutableStateOf(0)
+        private set
+
+    /** Panggil API untuk layar non-absen: error ditampilkan sebagai pesan, hasil null. */
+    private suspend fun <T> fetch(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: ApiException) {
+        if (e.code == 401) forceLogout() else say(e.message)
+        null
+    } catch (e: org.json.JSONException) {
+        say("Data dari server tidak terbaca.")
+        null
+    }
+
+    private fun q(vararg p: Pair<String, Any?>): String =
+        p.filter { it.second != null && it.second.toString().isNotBlank() }
+            .joinToString("&") { it.first + "=" + java.net.URLEncoder.encode(it.second.toString(), "UTF-8") }
+
+    suspend fun laporan(dari: String, sampai: String, jenis: Int?): com.gktsinai.absensi.data.Laporan? = fetch {
+        val o = api.get("laporan?" + q("dari" to dari, "sampai" to sampai, "jenis" to jenis))
+        com.gktsinai.absensi.data.Laporan(o.optJSONArray("sesi").objects().map(com.gktsinai.absensi.data.LapSesi::from), o.optDouble("rata"), o.optInt("tamu"))
+    }
+
+    suspend fun laporanSesi(id: Int): com.gktsinai.absensi.data.LapSesiDetail? = fetch {
+        val o = api.get("laporan/sesi/$id")
+        com.gktsinai.absensi.data.LapSesiDetail(
+            judul = listOfNotNull(o.str("ibadah"), o.str("kebaktian")).joinToString(" · "),
+            date = o.optString("date"),
+            manual = if (o.isNull("manual")) null else o.optInt("manual"),
+            jemaat = o.optJSONArray("jemaat").objects().map { com.gktsinai.absensi.data.Hadirin(it.getInt("id"), it.optString("name"), it.str("region"), it.str("at")) },
+            tamu = o.optJSONArray("tamu").objects().map { com.gktsinai.absensi.data.Hadirin(null, it.optString("name"), "Tamu", it.str("at")) },
+        )
+    }
+
+    /** @return (jumlah sesi, baris per jemaat) */
+    suspend fun laporanJemaat(dari: String, sampai: String, jenis: Int?, cari: String, tertinggi: Boolean): Pair<Int, List<com.gktsinai.absensi.data.LapJemaat>>? = fetch {
+        val o = api.get("laporan/jemaat?" + q("dari" to dari, "sampai" to sampai, "jenis" to jenis, "q" to cari, "urut" to if (tertinggi) "tinggi" else null))
+        o.optInt("n") to o.optJSONArray("rows").objects().map {
+            com.gktsinai.absensi.data.LapJemaat(it.getInt("id"), it.optString("name"), it.str("code"), it.str("region"), it.optInt("hadir"), it.optInt("pct"))
+        }
+    }
+
+    /** @return (baris, masih ada halaman berikutnya) */
+    suspend fun members(cari: String, page: Int): Pair<List<com.gktsinai.absensi.data.MemberRow>, Boolean>? = fetch {
+        val o = api.get("jemaat?" + q("q" to cari, "page" to page))
+        o.optJSONArray("data").objects().map(com.gktsinai.absensi.data.MemberRow::from) to o.optBoolean("next")
+    }
+
+    suspend fun member(id: Int): com.gktsinai.absensi.data.MemberDetail? = fetch { com.gktsinai.absensi.data.MemberDetail.from(api.get("jemaat/$id")) }
+
+    suspend fun families(cari: String): List<com.gktsinai.absensi.data.FamilyFound> = fetch {
+        api.getArray("kk?" + q("q" to cari)).objects().map {
+            com.gktsinai.absensi.data.FamilyFound(it.getInt("id"), it.str("code"), it.str("kepala"), it.str("region"), it.optInt("anggota"))
+        }
+    }.orEmpty()
+
+    /** @return id jemaat baru, null bila gagal. */
+    suspend fun saveMember(f: com.gktsinai.absensi.data.MemberForm): Int? {
+        busy = true
+        return try {
+            fetch {
+                val body = JSONObject().put("name", f.name.trim()).put("membership_status", f.status)
+                f.gender?.let { body.put("gender", it) }
+                f.birthDate?.let { body.put("birth_date", it) }
+                f.phone.trim().takeIf { it.isNotEmpty() }?.let { body.put("phone", it) }
+                if (f.family != null) {
+                    body.put("family_id", f.family.id)
+                    f.relation?.let { body.put("family_relation", it) }
+                } else {
+                    f.address.trim().takeIf { it.isNotEmpty() }?.let { body.put("address", it) }
+                    f.regionId?.let { body.put("region_id", it.toInt()) }
+                }
+                val o = api.post("jemaat", body)
+                say("${o.optString("name")} tersimpan sebagai jemaat (${o.optString("code")}).")
+                memberVersion++
+                o.getInt("id")
+            }
+        } finally {
+            busy = false
+        }
+    }
+
+    suspend fun setHead(familyId: Int, memberId: Int, hubunganLama: String?): Boolean {
+        busy = true
+        return try {
+            fetch {
+                val body = JSONObject().put("member_id", memberId)
+                hubunganLama?.let { body.put("hubungan_lama", it) }
+                val o = api.post("kk/$familyId/kepala", body)
+                say("${o.optString("name")} sekarang kepala keluarga.")
+                memberVersion++
+                true
+            } ?: false
+        } finally {
+            busy = false
         }
     }
 
