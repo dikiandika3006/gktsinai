@@ -28,6 +28,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gktsinai.absensi.AppViewModel
 import com.gktsinai.absensi.data.MemberRow
+import com.gktsinai.absensi.data.PerhatianRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -59,6 +63,7 @@ fun JemaatScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
     var page by remember { mutableIntStateOf(1) }
     var next by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
+    var mode by rememberSaveable { mutableIntStateOf(0) } // 0 = semua, 1 = perlu perhatian
 
     LaunchedEffect(cari, vm.memberVersion) {
         if (cari.isNotEmpty()) delay(350)
@@ -81,33 +86,72 @@ fun JemaatScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
             }
         },
     ) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp)) {
-            item {
-                OutlinedTextField(
-                    value = cari, onValueChange = { cari = it }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    placeholder = { Text("Cari nama, alias, atau kode") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    trailingIcon = { if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) },
-                    singleLine = true, shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                )
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            if (vm.profile?.aksesPerhatian == true) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                    SegmentedButton(selected = mode == 0, onClick = { mode = 0 }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Semua jemaat") }
+                    SegmentedButton(selected = mode == 1, onClick = { mode = 1 }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Perlu perhatian") }
+                }
             }
-            if (!loading && rows.isEmpty()) {
-                item { Text(if (cari.isBlank()) "Belum ada data jemaat." else "Tidak ada jemaat dengan nama itu.", color = Muted, modifier = Modifier.padding(8.dp)) }
+            if (mode == 1) {
+                PerhatianList(vm)
+                return@Column
             }
-            items(rows, key = { it.id }) { m -> MemberRowItem(m) { vm.openMember(m.id) } }
-            if (next) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp)) {
                 item {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TextButton(enabled = !loading, onClick = {
-                            scope.launch {
-                                loading = true
-                                vm.members(cari.trim(), page + 1)?.let { (r, n) -> rows = rows + r; next = n; page++ }
-                                loading = false
-                            }
-                        }) { Text("Muat lebih banyak") }
+                    OutlinedTextField(
+                        value = cari, onValueChange = { cari = it }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        placeholder = { Text("Cari nama, alias, atau kode") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
+                        trailingIcon = { if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) },
+                        singleLine = true, shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    )
+                }
+                if (!loading && rows.isEmpty()) {
+                    item { Text(if (cari.isBlank()) "Belum ada data jemaat." else "Tidak ada jemaat dengan nama itu.", color = Muted, modifier = Modifier.padding(8.dp)) }
+                }
+                items(rows, key = { it.id }) { m -> MemberRowItem(m) { vm.openMember(m.id) } }
+                if (next) {
+                    item {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            TextButton(enabled = !loading, onClick = {
+                                scope.launch {
+                                    loading = true
+                                    vm.members(cari.trim(), page + 1)?.let { (r, n) -> rows = rows + r; next = n; page++ }
+                                    loading = false
+                                }
+                            }) { Text("Muat lebih banyak") }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Jemaat aktif yang absen beberapa Minggu berturut-turut: untuk dihubungi / dikunjungi. */
+@Composable
+private fun PerhatianList(vm: AppViewModel) {
+    var rows by remember { mutableStateOf<List<PerhatianRow>?>(null) }
+    LaunchedEffect(vm.memberVersion) { rows = vm.perhatian() }
+    val r = rows
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+        when {
+            r == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            r.isEmpty() -> item { Text("Tidak ada jemaat yang perlu perhatian. Puji Tuhan!", color = Muted) }
+            else -> item {
+                Text("${r.size} jemaat · paling lama tidak hadir di atas", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(bottom = 6.dp))
+            }
+        }
+        items(r.orEmpty(), key = { it.id }) { p ->
+            Column(Modifier.fillMaxWidth().clickable { vm.openMember(p.id) }.padding(vertical = 10.dp)) {
+                Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(listOfNotNull(p.code, p.region).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(p.reason, style = MaterialTheme.typography.bodySmall, color = Color(0xFFC62828))
+                Text(p.lastSeen?.let { "Terakhir hadir: " + tanggalPendek(it) } ?: "Belum pernah tercatat hadir",
+                    style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
+            HorizontalDivider()
         }
     }
 }

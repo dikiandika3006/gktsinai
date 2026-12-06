@@ -39,6 +39,19 @@ class ActivitySession extends Model
             .($this->start_time ? ' '.substr($this->start_time, 0, 5) : '');
     }
 
+    /**
+     * Hapus sesi yang dibuat otomatis oleh layar absen tetapi sampai lewat harinya tetap kosong
+     * (tidak ada yang dicentang, tidak ada tamu, tidak ada jumlah manual), mis. sisa uji coba.
+     */
+    public static function bersihkanKosong(): int
+    {
+        return static::query()->where('dibuat_absen', true)
+            ->where('date', '<', today()->toDateString())
+            ->whereNull('manual_count')
+            ->doesntHave('attendances')
+            ->delete();
+    }
+
     public function isCountOnly(): bool
     {
         return (bool) ($this->activityType?->count_only);

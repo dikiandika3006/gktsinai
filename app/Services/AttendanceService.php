@@ -23,7 +23,9 @@ class AttendanceService
 
         // Ibadah Umum
         // Satu Minggu bisa punya beberapa kebaktian (KU I, KU II): hitung per tanggal.
-        $umum = ActivitySession::query()->whereHas('activityType', fn ($q) => $q->where('is_general_worship', true));
+        // Sesi kosong (belum ada yang dicentang, mis. baru dibuka atau uji coba) tidak dihitung.
+        $terlaksana = fn ($q) => $q->whereNotNull('manual_count')->orWhereHas('attendances');
+        $umum = ActivitySession::query()->whereHas('activityType', fn ($q) => $q->where('is_general_worship', true))->where($terlaksana);
         $tanggal = (clone $umum)->where('date', '<=', today())
             ->select('date')->distinct()->orderByDesc('date')->limit($n)->pluck('date');
         $sesiUmum = $tanggal->isEmpty() ? collect()
@@ -39,10 +41,10 @@ class AttendanceService
         }
 
         // Ibadah komisi (yang dicatat per nama)
-        Commission::where('is_active', true)->where('count_only', false)->get()->each(function (Commission $c) use ($n, $hasil) {
+        Commission::where('is_active', true)->where('count_only', false)->get()->each(function (Commission $c) use ($n, $hasil, $terlaksana) {
             $sesi = ActivitySession::query()
                 ->whereHas('activityType', fn ($q) => $q->where('commission_id', $c->id)->where('count_only', false))
-                ->where('date', '<=', today())
+                ->where('date', '<=', today())->where($terlaksana)
                 ->orderByDesc('date')->limit($n)->pluck('id');
             if ($sesi->count() < $n) {
                 return;

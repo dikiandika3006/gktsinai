@@ -31,5 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/jemaat/{member}', [JemaatApiController::class, 'member']);
     Route::put('/jemaat/{member}', [JemaatApiController::class, 'update'])->middleware('throttle:60,1');
     Route::get('/kk', [JemaatApiController::class, 'families']);
+    Route::get('/perhatian', [JemaatApiController::class, 'perhatian']);
+    Route::get('/ulang-tahun', [JemaatApiController::class, 'ulangTahun']);
     Route::post('/kk/{family}/kepala', [JemaatApiController::class, 'setHead']);
 });

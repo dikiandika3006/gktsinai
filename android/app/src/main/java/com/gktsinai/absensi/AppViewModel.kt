@@ -445,6 +445,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    suspend fun perhatian(): List<com.gktsinai.absensi.data.PerhatianRow>? = fetch {
+        api.getArray("perhatian").objects().map {
+            com.gktsinai.absensi.data.PerhatianRow(it.getInt("id"), it.optString("name"), it.str("code"), it.str("region"), it.optString("reason"), it.str("last_seen"))
+        }
+    }
+
+    suspend fun ulangTahun(): List<com.gktsinai.absensi.data.UltahRow> = fetch {
+        api.getArray("ulang-tahun").objects().map {
+            com.gktsinai.absensi.data.UltahRow(it.getInt("id"), it.optString("name"), it.str("region"), it.optString("date"), it.optInt("umur"), it.optBoolean("hari_ini"))
+        }
+    }.orEmpty()
+
     /** Form edit jemaat yang sedang dibuka: (id jemaat, isian awal). */
     var editing by mutableStateOf<Pair<Int, com.gktsinai.absensi.data.MemberEdit>?>(null)
 

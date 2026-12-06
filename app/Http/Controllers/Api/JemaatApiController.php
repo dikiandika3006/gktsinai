@@ -29,7 +29,55 @@ class JemaatApiController extends Controller
             'laporan' => HakAkses::boleh('laporan-kehadiran', HakAkses::LIHAT, $u),
             'jemaat' => $u->can('viewAny', Member::class),
             'tambah_jemaat' => $u->can('create', Member::class),
+            'perhatian' => HakAkses::boleh('daftar-perhatian', HakAkses::LIHAT, $u),
         ];
+    }
+
+    /** Daftar perhatian: jemaat aktif yang absen beberapa Minggu berturut-turut (sama seperti menu web). */
+    public function perhatian(Request $request, \App\Services\AttendanceService $svc)
+    {
+        $u = $request->user();
+        abort_unless(HakAkses::boleh('daftar-perhatian', HakAkses::LIHAT, $u), 403, 'Anda tidak memiliki akses daftar perhatian.');
+        $boleh = Member::query()->visibleTo($u)->pluck('id')->flip();
+
+        return response()->json($svc->attentionList()
+            ->filter(fn ($r) => $boleh->has($r['member']->id))
+            ->sortBy(fn ($r) => [$r['last_seen'] ?? '0000-00-00', $r['member']->name])
+            ->map(fn ($r) => [
+                'id' => $r['member']->id, 'code' => $r['member']->code, 'name' => $r['member']->name,
+                'region' => $r['member']->family?->region?->name,
+                'reason' => $r['reason'], 'last_seen' => $r['last_seen'] ? substr((string) $r['last_seen'], 0, 10) : null,
+            ])->values());
+    }
+
+    /** Jemaat yang berulang tahun hari ini s.d. 6 hari ke depan. */
+    public function ulangTahun(Request $request)
+    {
+        $u = $request->user();
+        abort_unless($u->can('viewAny', Member::class), 403);
+        $today = today();
+
+        return response()->json(Member::query()->visibleTo($u)->tercatat()->whereNotNull('birth_date')
+            ->with('family.region:id,name')->get(['id', 'code', 'name', 'birth_date', 'family_id'])
+            ->map(function (Member $m) use ($today) {
+                $ultah = $m->birth_date->copy()->year($today->year);
+                if ($m->birth_date->format('m-d') === '02-29' && ! $today->isLeapYear()) {
+                    $ultah = $today->copy()->setDate($today->year, 2, 28);
+                }
+                if ($ultah->lt($today)) {
+                    $ultah->addYear();
+                }
+
+                return ['m' => $m, 'tgl' => $ultah, 'hari' => (int) $today->diffInDays($ultah)];
+            })
+            ->filter(fn ($r) => $r['hari'] <= 6)
+            ->sortBy(fn ($r) => [$r['hari'], $r['m']->name])
+            ->map(fn ($r) => [
+                'id' => $r['m']->id, 'code' => $r['m']->code, 'name' => $r['m']->name,
+                'region' => $r['m']->family?->region?->name,
+                'date' => $r['tgl']->toDateString(), 'umur' => (int) $r['m']->birth_date->diffInYears($r['tgl']),
+                'hari_ini' => $r['hari'] === 0,
+            ])->values());
     }
 
     /** Pilihan isian form jemaat. */

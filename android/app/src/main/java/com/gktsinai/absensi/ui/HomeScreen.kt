@@ -126,6 +126,7 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Shalom, ${profile?.userName.orEmpty()}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (profile?.aksesJemaat == true) UltahCard(vm)
 
             Label("Tanggal")
             OutlinedCard(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
@@ -202,4 +203,45 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
 @Composable
 private fun Label(text: String) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = Muted, fontWeight = FontWeight.SemiBold)
+}
+
+/** Jemaat yang berulang tahun hari ini s.d. 6 hari ke depan. */
+@Composable
+private fun UltahCard(vm: AppViewModel) {
+    var list by androidx.compose.runtime.remember { mutableStateOf<List<com.gktsinai.absensi.data.UltahRow>>(emptyList()) }
+    var semua by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(vm.memberVersion) { list = vm.ulangTahun() }
+    if (list.isEmpty()) return
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        border = BorderStroke(1.dp, GktGold.copy(alpha = .5f)),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text("🎂  Ulang tahun minggu ini (${list.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer)
+            val tampil = if (semua) list else list.take(3)
+            tampil.forEach { u ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { vm.openMember(u.id) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(u.name, style = MaterialTheme.typography.bodyLarge, fontWeight = if (u.hariIni) FontWeight.Bold else FontWeight.Normal)
+                        Text(listOfNotNull("${u.umur} th", u.region).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                    Text(
+                        if (u.hariIni) "Hari ini" else tanggalPendek(u.date).substringBeforeLast(" "),
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                        color = if (u.hariIni) GktGreen else MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+            if (list.size > 3) {
+                TextButton(onClick = { semua = !semua }, modifier = Modifier.align(Alignment.End)) {
+                    Text(if (semua) "Sembunyikan" else "Lihat semua (${list.size})")
+                }
+            }
+        }
+    }
 }

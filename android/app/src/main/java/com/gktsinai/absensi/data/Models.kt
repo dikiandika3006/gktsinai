@@ -16,6 +16,7 @@ data class Profile(
     val aksesLaporan: Boolean,
     val aksesJemaat: Boolean,
     val tambahJemaat: Boolean,
+    val aksesPerhatian: Boolean,
     /** Pilihan form jemaat: (key, label). */
     val kelamin: List<Pair<String, String>>,
     val hubungan: List<Pair<String, String>>,
@@ -38,6 +39,7 @@ data class Profile(
                 aksesLaporan = akses?.optBoolean("laporan") == true,
                 aksesJemaat = akses?.optBoolean("jemaat") == true,
                 tambahJemaat = akses?.optBoolean("tambah_jemaat") == true,
+                aksesPerhatian = akses?.optBoolean("perhatian") == true,
                 kelamin = opsi?.optJSONArray("kelamin").pairs(),
                 hubungan = opsi?.optJSONArray("hubungan").pairs(),
                 keanggotaan = opsi?.optJSONArray("keanggotaan").pairs(),
@@ -257,3 +259,9 @@ fun JSONObject.presentMap(name: String): Map<Int, String> {
     val o = optJSONObject(name) ?: return emptyMap()
     return o.keys().asSequence().associate { it.toInt() to o.optString(it) }
 }
+
+/** Jemaat yang perlu diperhatikan (absen beberapa Minggu berturut-turut). */
+data class PerhatianRow(val id: Int, val name: String, val code: String?, val region: String?, val reason: String, val lastSeen: String?)
+
+/** Jemaat yang berulang tahun minggu ini. */
+data class UltahRow(val id: Int, val name: String, val region: String?, val date: String, val umur: Int, val hariIni: Boolean)

@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -99,6 +101,7 @@ fun MemberDetailScreen(vm: AppViewModel, id: Int, snackbar: @Composable () -> Un
                         InfoRow("Kelamin", m.gender)
                         InfoRow("Lahir", m.birthDate?.let { tanggalPanjang(it) + (m.age?.let { a -> " ($a th)" } ?: "") })
                         InfoRow("No. HP", m.phone)
+                        m.phone?.let { KontakButtons(it) }
                         InfoRow("Hubungan", m.relation)
                     }
                 }
@@ -203,6 +206,31 @@ private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onJad
                     }
                 }
             }
+        }
+    }
+}
+
+/** Tombol telepon & WhatsApp. Nomor dari server sudah berformat +62…. */
+@Composable
+private fun KontakButtons(phone: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val digits = phone.filter(Char::isDigit).let { if (it.startsWith("0")) "62" + it.drop(1) else it }
+    fun buka(uri: String) = runCatching {
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uri)))
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:+$digits"))) } },
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(Icons.Filled.Call, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Telepon")
+        }
+        androidx.compose.material3.Button(
+            onClick = { buka("https://wa.me/$digits") },
+            modifier = Modifier.weight(1f),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF25D366)),
+        ) {
+            Icon(Icons.Filled.Phone, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("WhatsApp")
         }
     }
 }

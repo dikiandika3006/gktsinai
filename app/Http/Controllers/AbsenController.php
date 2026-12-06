@@ -92,6 +92,7 @@ class AbsenController extends Controller
         abort_unless($type, 403);
         $kebaktian = $type->is_general_worship ? ($data['kebaktian'] ?? null) : null;
         [$mulai, $selesai] = $kebaktian ? config("sij.kebaktian.{$kebaktian}") : ['07:00', '09:00'];
+        ActivitySession::bersihkanKosong();
 
         return ActivitySession::query()->where('activity_type_id', $type->id)->whereDate('date', $data['date'])
             ->when($kebaktian, fn ($q) => $q->where('kebaktian', $kebaktian), fn ($q) => $q->whereNull('kebaktian'))
@@ -103,6 +104,7 @@ class AbsenController extends Controller
                 'start_time' => $mulai,
                 'end_time' => $selesai,
                 'location' => 'Gedung Gereja',
+                'dibuat_absen' => true,
             ]);
     }
 

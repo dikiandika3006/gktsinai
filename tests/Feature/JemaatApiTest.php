@@ -144,6 +144,42 @@ class JemaatApiTest extends TestCase
         $this->assertSame('Nama Baru Uji', $m->fresh()->name);
     }
 
+    public function test_ulang_tahun_dan_daftar_perhatian(): void
+    {
+        $h = $this->h();
+        [$a, $b] = Member::tercatat()->orderBy('id')->take(2)->get()->all();
+        $a->update(['birth_date' => today()->subYears(30)->addDays(2)]);
+        $b->update(['birth_date' => today()->subYears(40)->addDays(10)]);
+
+        $ultah = collect($this->getJson('/api/ulang-tahun', $h)->assertOk()->json())->keyBy('id');
+        $this->assertSame(30, $ultah[$a->id]['umur']);
+        $this->assertSame(today()->addDays(2)->toDateString(), $ultah[$a->id]['date']);
+        $this->assertFalse($ultah->has($b->id));
+
+        $this->getJson('/api/perhatian', $h)->assertOk();
+        $this->getJson('/api/me', $h)->assertJsonPath('akses.perhatian', true);
+        $p = $this->h('absensi');
+        $this->getJson('/api/perhatian', $p)->assertForbidden();
+        $this->getJson('/api/ulang-tahun', $p)->assertForbidden();
+    }
+
+    public function test_sesi_kosong_dari_absen_dihapus_setelah_lewat_hari(): void
+    {
+        $h = $this->h();
+        $type = ActivityType::where('is_general_worship', true)->where('is_active', true)->firstOrFail();
+        $buka = fn ($tgl, $k) => $this->postJson('/api/sesi', ['activity_type_id' => $type->id, 'date' => $tgl, 'kebaktian' => $k], $h)->json('id');
+
+        $kemarin = today()->subDays(400)->toDateString();
+        $kosong = $buka($kemarin, 'KU I');
+        $terisi = $buka($kemarin, 'KU II');
+        $this->postJson("/api/sesi/{$terisi}/sync", ['items' => [['member_id' => Member::aktif()->value('id')]]], $h)->assertOk();
+        $hariIni = $buka(today()->toDateString(), 'KU I'); // membuka sesi memicu pembersihan
+
+        $this->assertDatabaseMissing('activity_sessions', ['id' => $kosong]);
+        $this->assertDatabaseHas('activity_sessions', ['id' => $terisi]);
+        $this->assertDatabaseHas('activity_sessions', ['id' => $hariIni]); // hari ini belum lewat: tetap ada
+    }
+
     public function test_tamu_langsung_jadi_jemaat(): void
     {
         $h = $this->h();
