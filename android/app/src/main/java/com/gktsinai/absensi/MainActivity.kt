@@ -23,6 +23,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.gktsinai.absensi.ui.Tampilan.apply {
+            skala = vm.store.skalaTeks; tema = vm.store.tema; kontras = vm.store.kontras
+        }
         setContent {
             AbsensiTheme { App(vm) }
         }

@@ -37,6 +37,19 @@ class Store(context: Context) {
         get() = prefs.getString("last_kebaktian", null)
         set(v) = prefs.edit { putString("last_kebaktian", v) }
 
+    /** Pengaturan tampilan; tidak ikut terhapus saat logout. */
+    var skalaTeks: Float
+        get() = prefs.getFloat("skala_teks", 1f)
+        set(v) = prefs.edit { putFloat("skala_teks", v) }
+
+    var tema: Int
+        get() = prefs.getInt("tema", 0)
+        set(v) = prefs.edit { putInt("tema", v) }
+
+    var kontras: Boolean
+        get() = prefs.getBoolean("kontras", false)
+        set(v) = prefs.edit { putBoolean("kontras", v) }
+
     fun clearLogin() {
         prefs.edit { remove("token"); remove("profile") }
         dir.listFiles()?.filter { it.name.startsWith("data_") }?.forEach { it.delete() }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,6 +76,11 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
     var askLogout by rememberSaveable { mutableStateOf(false) }
     val type = types.firstOrNull { it.id == typeId }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    if (showSettings) {
+        SettingsScreen(vm) { showSettings = false }
+        return
+    }
     if (showAbout) {
         AboutScreen(vm) { showAbout = false }
         return
@@ -115,6 +121,7 @@ fun HomeScreen(vm: AppViewModel, snackbar: @Composable () -> Unit, navInset: Boo
                 },
                 actions = {
                     IconButton(onClick = { vm.refreshProfile() }) { Icon(Icons.Filled.Refresh, "Perbarui") }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "Pengaturan tampilan") }
                     IconButton(onClick = { showAbout = true }) {
                         Box {
                             Icon(Icons.Filled.Info, if (adaUpdate) "Ada versi baru" else "Tentang & update aplikasi",
