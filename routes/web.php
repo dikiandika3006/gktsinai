@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AbsenController;
 use App\Http\Controllers\GuestFormController;
+use App\Http\Controllers\KartuController;
 use App\Http\Controllers\PdfController;
 use App\Http\Controllers\SelfCheckinController;
 use Illuminate\Support\Facades\Route;
@@ -38,4 +39,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pdf/kk/{family}', [PdfController::class, 'family'])->name('pdf.family');
     Route::get('/pdf/rekap', [PdfController::class, 'rekap'])->name('pdf.rekap');
     Route::get('/pdf/bulanan', [PdfController::class, 'monthly'])->name('pdf.monthly');
+
+    // Kartu QR jemaat (dipindai aplikasi absensi Android)
+    Route::get('/kartu-qr', [KartuController::class, 'show'])->name('kartu.qr');
 });

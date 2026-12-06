@@ -54,6 +54,13 @@ data class AbsenState(
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = Store(app)
     private val api = Api(store)
+sealed interface ScanResult {
+    data class Ok(val name: String) : ScanResult
+    data class Already(val name: String, val at: String?) : ScanResult
+    data class Other(val name: String, val kebaktian: String) : ScanResult
+    data class Unknown(val code: String) : ScanResult
+}
+
 
     var screen by mutableStateOf<Screen>(if (store.token != null && store.profileJson != null) Screen.Home else Screen.Login)
         private set
@@ -237,6 +244,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         handle(e)
         emptyList()
     }
+    /**
+     * Hasil pindai kartu QR. Isi QR = kode jemaat (mis. SIB0012) atau kode KK (seluruh keluarga dicentang).
+     * Pindai tidak pernah membatalkan centang, jadi aman bila kartu terpindai dua kali.
+     */
+    fun scan(raw: String): ScanResult {
+        val st = absen ?: return ScanResult.Unknown(raw)
+        val code = raw.trim().substringAfterLast('/').uppercase()
+        st.members.firstOrNull { it.code?.uppercase() == code }?.let { m ->
+            st.present[m.id]?.let { return ScanResult.Already(m.name, it) }
+            st.others[m.id]?.let { return ScanResult.Other(m.name, it) }
+            toggle(m)
+            return ScanResult.Ok(m.name)
+        }
+        val keluarga = st.members.filter { it.familyCode?.uppercase() == code }
+        if (keluarga.isNotEmpty()) {
+            val n = checkAll(keluarga)
+            val kepala = keluarga.first().familyHead ?: code
+            return if (n > 0) ScanResult.Ok("Keluarga $kepala ($n orang)") else ScanResult.Already("Keluarga $kepala", null)
+        }
+        return ScanResult.Unknown(raw)
+    }
+
 
     /** @return true bila berhasil (layar tamu ditutup). */
     suspend fun addGuest(existingId: Int?, form: GuestForm?): Boolean {

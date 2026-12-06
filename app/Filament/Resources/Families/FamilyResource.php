@@ -190,6 +190,8 @@ class FamilyResource extends Resource
                 EditAction::make(),
                 Action::make('pdf')->label('Buku induk KK')->icon(Heroicon::OutlinedDocumentText)
                     ->url(fn (Family $r) => route('pdf.family', $r), true),
+                Action::make('kartu_qr')->label('Kartu QR')->icon(Heroicon::OutlinedQrCode)
+                    ->url(fn (Family $r) => route('kartu.qr', ['kk' => $r->id]), true),
                 Action::make('gmaps')->label('Google Maps')->icon(Heroicon::OutlinedMapPin)
                     ->visible(fn (Family $record) => $kontak && $record->google_maps_url)
                     ->url(fn (Family $record) => $record->google_maps_url, true),

@@ -70,6 +70,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gktsinai.absensi.AbsenState
 import com.gktsinai.absensi.AppViewModel
+import com.gktsinai.absensi.R
+import androidx.compose.ui.res.painterResource
+import com.gktsinai.absensi.data.Cari
 import com.gktsinai.absensi.data.GuestItem
 import com.gktsinai.absensi.data.Member
 
@@ -82,6 +85,11 @@ fun AbsenScreen(vm: AppViewModel, st: AbsenState, snackbar: @Composable () -> Un
     var showGuest by rememberSaveable { mutableStateOf(false) }
     if (showGuest) {
         GuestScreen(vm, snackbar) { showGuest = false }
+        return
+    }
+    var showScan by rememberSaveable { mutableStateOf(false) }
+    if (showScan) {
+        ScanScreen(vm, st) { showScan = false }
         return
     }
 
@@ -124,7 +132,7 @@ fun AbsenScreen(vm: AppViewModel, st: AbsenState, snackbar: @Composable () -> Un
                     }
                 }
             } else {
-                MemberList(vm, st)
+                MemberList(vm, st) { showScan = true }
             }
         }
     }
@@ -143,7 +151,7 @@ private fun SyncBar(st: AbsenState) {
 }
 
 @Composable
-private fun MemberList(vm: AppViewModel, st: AbsenState) {
+private fun MemberList(vm: AppViewModel, st: AbsenState, onScan: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.Semua) }
     var hapusTamu by remember { mutableStateOf<GuestItem?>(null) }
@@ -152,7 +160,7 @@ private fun MemberList(vm: AppViewModel, st: AbsenState) {
 
     val hadirCount = st.present.size + st.guests.size
     val byFamily = remember(st.members) { st.members.filter { it.familyId != null }.groupBy { it.familyId!! } }
-    val tokens = remember(query) { query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() } }
+    val tokens = remember(query) { Cari.kata(query) }
     val pass = { m: Member ->
         when (filter) {
             Filter.Semua -> true
@@ -160,10 +168,11 @@ private fun MemberList(vm: AppViewModel, st: AbsenState) {
             Filter.Belum -> !st.present.containsKey(m.id) && !st.others.containsKey(m.id)
         }
     }
-    // Jemaat yang cocok dengan pencarian + filter.
+    // Jemaat yang cocok dengan pencarian (persis, bunyi, atau inisial) + filter; yang paling cocok di atas.
     val matched = remember(st.members, st.present, st.others, tokens, filter) {
-        val base = st.members.filter { pass(it) && tokens.all { t -> it.key.contains(t) } }
-        if (tokens.isEmpty()) base else base.sortedBy { if (it.name.lowercase().startsWith(tokens.first())) 0 else 1 }
+        if (tokens.isEmpty()) return@remember st.members.filter(pass)
+        st.members.mapNotNull { m -> if (pass(m)) Cari.peringkat(m, tokens)?.let { m to it } else null }
+            .sortedBy { it.second }.map { it.first }
     }
     // Daftar "Hadir" tanpa pencarian: urut waktu datang. Selain itu: dikelompokkan per keluarga (kotak).
     val flat = filter == Filter.Hadir && tokens.isEmpty()
@@ -199,6 +208,11 @@ private fun MemberList(vm: AppViewModel, st: AbsenState) {
                 st.others.size.takeIf { it > 0 }?.let { "$it di kebaktian lain" },
             )
             Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+        Button(onClick = onScan, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+            Icon(painterResource(R.drawable.ic_qr_scan), null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Scan kartu", fontWeight = FontWeight.SemiBold)
         }
     }
     OutlinedTextField(
@@ -276,7 +290,7 @@ private data class FamilyGroup(val key: String, val head: String?, val code: Str
 
 /** Satu kotak keluarga: kepala keluarga di atas, anggota di bawahnya, plus tombol centang semua. */
 @Composable
-private fun FamilyCard(g: FamilyGroup, st: AbsenState, tokens: List<String>, onTap: (Member) -> Unit, onAll: (List<Member>) -> Unit) {
+private fun FamilyCard(g: FamilyGroup, st: AbsenState, tokens: List<Cari.Kata>, onTap: (Member) -> Unit, onAll: (List<Member>) -> Unit) {
     val belum = g.members.count { !st.present.containsKey(it.id) && !st.others.containsKey(it.id) }
     val hadir = g.members.count { st.present.containsKey(it.id) }
     OutlinedCard(
@@ -299,7 +313,7 @@ private fun FamilyCard(g: FamilyGroup, st: AbsenState, tokens: List<String>, onT
         }
         g.members.forEachIndexed { i, m ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-            val cocok = tokens.isNotEmpty() && tokens.all { m.key.contains(it) }
+            val cocok = tokens.isNotEmpty() && Cari.peringkat(m, tokens) != null
             MemberRow(m, st.present[m.id], st.others[m.id], highlight = cocok, inFamily = g.members.size > 1, onClick = { onTap(m) })
         }
     }

@@ -284,6 +284,8 @@ class MemberResource extends Resource
                     KeluargaActions::jadikanKepala(),
                     Action::make('pdf')->label('Buku induk')->icon(Heroicon::OutlinedDocumentText)
                         ->url(fn (Member $r) => route('pdf.member', $r), true),
+                    Action::make('kartu_qr')->label('Kartu QR')->icon(Heroicon::OutlinedQrCode)
+                        ->url(fn (Member $r) => route('kartu.qr', ['ids' => $r->id]), true),
                 ]),
             ])
             ->headerActions([
@@ -298,6 +300,10 @@ class MemberResource extends Resource
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('kartu_qr')->label('Cetak kartu QR')->icon(Heroicon::OutlinedQrCode)
+                        ->action(fn (Collection $records, $livewire) => $livewire->js(
+                            'window.open('.json_encode(route('kartu.qr', ['ids' => $records->pluck('id')->implode(',')])).', "_blank")'
+                        ))->deselectRecordsAfterCompletion(),
                     KeluargaActions::pindahBulk(),
                     BulkAction::make('komisi')->label('Tambahkan ke komisi')->icon(Heroicon::OutlinedUserGroup)
                         ->visible(fn () => auth()->user()->kelolaJemaat())

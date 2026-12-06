@@ -48,7 +48,13 @@ data class Member(
     val pasif: Boolean,
 ) {
     /** Teks pencarian: nama, alias, kode, dan kepala keluarga (huruf kecil). */
-    val key: String = listOfNotNull(name, alias, code, familyHead, familyCode).joinToString(" ").lowercase()
+    val key: String = Cari.dasar(listOfNotNull(name, alias, code, familyHead, familyCode).joinToString(" "))
+
+    /** Kunci fonetik nama, alias, dan kepala keluarga (lihat [Cari]). */
+    val bunyi: String = Cari.fonetik(listOfNotNull(name, alias, familyHead).joinToString(" "))
+
+    /** Huruf depan tiap kata nama, mis. "ys" untuk Yohanes Setiawan. */
+    val inisial: String = Cari.inisial(name)
 
     companion object {
         fun from(o: JSONObject) = Member(
