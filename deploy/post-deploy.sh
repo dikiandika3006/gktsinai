@@ -21,8 +21,9 @@ log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG"; }
 # Tarik versi terbaru branch "deploy" (hasil build GitHub Actions). Tidak bergantung webhook hPanel.
 # .env, storage/ & file lain yang tidak dilacak git tidak disentuh.
 cd "$APP"
-if git fetch -q origin deploy 2>/dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/deploy)" ]; then
-    git reset -q --hard origin/deploy
+# FETCH_HEAD (bukan origin/deploy): refspec remote dari hPanel bisa hanya berisi satu branch.
+if git fetch -q origin deploy 2>/dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+    git reset -q --hard FETCH_HEAD
 fi
 
 CURRENT="$(cat "$APP/DEPLOYED_COMMIT" 2>/dev/null || echo none)"
