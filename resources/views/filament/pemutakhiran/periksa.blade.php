@@ -20,6 +20,11 @@
             <div class="mt-2 break-all font-mono text-xs">{{ $u->url }}</div>
         </div>
     @else
+        @if ($u->status === 'disetujui' && $u->perubahan === null)
+            <div class="rounded-xl bg-gray-50 p-4 text-sm text-gray-600 ring-1 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-white/10">
+                Disetujui sebelum riwayat perubahan disimpan, jadi data lama (sebelum diubah) tidak tercatat di sini.
+            </div>
+        @endif
         @if ($p['perhatian'])
             <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/20">
                 <div class="mb-1 font-semibold">Perlu perhatian (tidak diubah otomatis)</div>

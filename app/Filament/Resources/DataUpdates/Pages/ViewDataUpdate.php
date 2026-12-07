@@ -29,7 +29,9 @@ class ViewDataUpdate extends ViewRecord
         return $schema->components([
             View::make('filament.pemutakhiran.periksa')->viewData([
                 'u' => $this->record,
-                'p' => app(PemutakhiranService::class)->perubahan($this->record),
+                'p' => $this->record->status === 'disetujui' && $this->record->perubahan
+                    ? $this->record->perubahan
+                    : app(PemutakhiranService::class)->perubahan($this->record),
             ])->columnSpanFull(),
         ]);
     }

@@ -101,6 +101,9 @@ class PemutakhiranTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame('disetujui', $u->refresh()->status);
+        // Riwayat tetap terlihat setelah disetujui (data lama tersimpan).
+        $this->assertContains('AYAH PMT:Tempat lahir', collect($u->perubahan['baris'])->map(fn ($b) => $b['siapa'].':'.$b['kolom'])->all());
+        Livewire::test(ViewDataUpdate::class, ['record' => $u->id])->assertOk()->assertSee('Malang')->assertSee('Tempat lahir');
         $ayah = $this->ayah->refresh();
         $this->assertSame('Malang', $ayah->birth_place);
         $this->assertSame('1995-06-01', $ayah->marriage_date->toDateString());
