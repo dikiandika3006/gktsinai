@@ -35,6 +35,8 @@ class SapaanBanner extends Widget
         $pembicara = $minggu?->assignments->where('peran', 'pembicara')->pluck('nama')->unique()->join(', ');
 
         $aksi = array_values(array_filter([
+            // Pintasan Keuangan: menonjol (emas) untuk bendahara.
+            $u->aksesKeuangan() ? ['Keuangan', config('sij.keuangan_url'), Heroicon::OutlinedBanknotes, $u->financeRole() === 'bendahara', true] : null,
             $u->kelolaKehadiran() ? ['Buka Absensi', route('absen.index'), Heroicon::OutlinedDevicePhoneMobile, true, true] : null,
             $u->kelolaJemaat() ? ['Tambah Jemaat', MemberResource::getUrl('create'), Heroicon::OutlinedUserPlus, false, false] : null,
             $u->kelolaTamu() ? ['Catat Tamu', route('tamu.create'), Heroicon::OutlinedHandRaised, false, true] : null,

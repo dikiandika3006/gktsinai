@@ -43,6 +43,10 @@ final class HakAkses
             'beban-pelayanan' => self::LIHAT, 'kaleidoskop' => self::LIHAT,
             'struktur-organisasi' => self::LIHAT, 'unit-organisasi' => self::KELOLA,
         ],
+        // Bendahara: kelola Keuangan (/keuangan), di Sistem Jemaat cukup melihat data jemaat.
+        'bendahara' => [
+            'jemaat' => self::LIHAT, 'kk' => self::LIHAT, 'komisi' => self::LIHAT,
+        ],
     ];
 
     /** Sedang menghitung aturan bawaan: cegah helper User memanggil matriks lagi (rekursi). */

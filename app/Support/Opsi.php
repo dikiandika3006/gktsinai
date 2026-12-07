@@ -105,6 +105,7 @@ class Opsi
     public const PERAN = [
         'super_admin' => 'Super Admin',
         'sekretariat' => 'Sekretariat',
+        'bendahara' => 'Bendahara',
         'pendeta' => 'Pendeta',
         'majelis' => 'Majelis',
         'koordinator_wilayah' => 'Koordinator Wilayah',

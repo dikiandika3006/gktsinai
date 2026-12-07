@@ -123,6 +123,25 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $peran->count() === 1 && $peran->first() === 'petugas_absensi';
     }
 
+    /**
+     * Peran di modul Keuangan, diturunkan dari peran jemaat (satu peran saja, lihat docs/rencana-gabung-keuangan.md).
+     * null = tidak punya akses Keuangan. Majelis & pendeta sengaja belum diberi akses.
+     */
+    public function financeRole(): ?string
+    {
+        return match (true) {
+            $this->peran('super_admin') => 'admin',
+            $this->peran('bendahara') => 'bendahara',
+            $this->peran('sekretariat') => 'sekretariat',
+            default => null,
+        };
+    }
+
+    public function aksesKeuangan(): bool
+    {
+        return $this->financeRole() !== null;
+    }
+
     public function kelolaTamu(): bool
     {
         return $this->peran('super_admin', 'sekretariat');
