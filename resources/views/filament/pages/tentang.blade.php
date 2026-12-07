@@ -11,7 +11,7 @@
             </div>
             <div>
                 <div style="opacity:.6;font-size:.75rem;font-weight:600">Pembaruan Terakhir</div>
-                <div style="font-weight:700">{{ $riwayat[0]['tanggal'] }}</div>
+                <div style="font-weight:700">{{ $deployTerakhir ?? $riwayat[0]['tanggal'] }}</div>
             </div>
             <div>
                 <div style="opacity:.6;font-size:.75rem;font-weight:600">Data</div>
