@@ -2,7 +2,7 @@
 # Dijalankan oleh Cron Job hPanel tiap 5 menit:
 #   sh /home/u735879679/domains/gktsinai.cattleyaapp.com/public_html/post-deploy.sh
 #
-# Hanya bekerja jika ada deploy baru (isi DEPLOYED_COMMIT berubah):
+# Menarik branch "deploy" terbaru, lalu jika ada deploy baru (DEPLOYED_COMMIT berubah):
 # migrate database + bersihkan cache. Selain itu langsung keluar.
 # Paksa jalan ulang (mis. setelah mengubah .env): hapus storage/app/.last_deployed
 set -eu
@@ -17,6 +17,13 @@ if [ -z "${PHP_BIN:-}" ]; then
 fi
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG"; }
+
+# Tarik versi terbaru branch "deploy" (hasil build GitHub Actions). Tidak bergantung webhook hPanel.
+# .env, storage/ & file lain yang tidak dilacak git tidak disentuh.
+cd "$APP"
+if git fetch -q origin deploy 2>/dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/deploy)" ]; then
+    git reset -q --hard origin/deploy
+fi
 
 CURRENT="$(cat "$APP/DEPLOYED_COMMIT" 2>/dev/null || echo none)"
 LAST="$(cat "$APP/storage/app/.last_deployed" 2>/dev/null || echo '')"
