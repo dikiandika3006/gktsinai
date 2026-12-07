@@ -39,6 +39,7 @@ class DataUpdate extends Model
     {
         static::creating(function (DataUpdate $u) {
             $u->token ??= Str::random(40);
+            $u->status ??= 'menunggu';
             $u->expires_at ??= now()->addDays(self::BERLAKU_HARI);
             $u->created_by ??= auth()->id();
         });

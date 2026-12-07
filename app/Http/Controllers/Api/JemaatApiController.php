@@ -546,6 +546,29 @@ class JemaatApiController extends Controller
         return response()->json(['ok' => true, 'family_id' => $hasil['family']->id, 'code' => $hasil['family']->code, 'catatan' => $hasil['catatan']]);
     }
 
+    /**
+     * Link pemutakhiran data untuk KK ini (dipakai ulang bila masih aktif), untuk dibagikan dari HP.
+     * Dianggap terkirim saat diminta, karena aplikasi langsung membuka WhatsApp/bagikan.
+     */
+    public function pemutakhiran(Request $request, Family $family, \App\Services\PemutakhiranService $svc)
+    {
+        $u = $request->user();
+        abort_unless($u->can('create', \App\Models\DataUpdate::class) && $u->can('update', $family), 403, 'Anda tidak boleh meminta pemutakhiran data KK ini.');
+        $d = $svc->linkUntuk($family);
+        $d->update(['sent_at' => now()]);
+
+        return response()->json([
+            'id' => $d->id,
+            'url' => $d->url,
+            'pesan' => $svc->pesanWa($d),
+            'wa_url' => $svc->waUrl($d),
+            'nomor' => $svc->nomorWa($family),
+            'status' => \App\Models\DataUpdate::STATUS[$d->status],
+            'diisi' => $d->submitted_at?->toIso8601String(),
+            'berlaku' => $d->expires_at->toDateString(),
+        ]);
+    }
+
     /** Pesan InvalidArgumentException dari KeluargaService menjadi error 422. */
     private function jalankan(\Closure $f): array
     {
