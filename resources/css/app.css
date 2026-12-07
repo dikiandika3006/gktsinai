@@ -7,6 +7,7 @@
 @source '../views/absen/**/*.blade.php';
 @source '../views/checkin/**/*.blade.php';
 @source '../views/tamu/**/*.blade.php';
+@source '../views/perbarui/**/*.blade.php';
 @source '../views/layouts/**/*.blade.php';
 @source '../js/**/*.js';
 @source '../js/**/*.jsx';
