@@ -2,14 +2,17 @@
 
 namespace App\Providers;
 
+use App\Keuangan\Services\PenandaNamaService;
+use App\Keuangan\Services\PeriodLockService;
+use App\Keuangan\Services\PermissionService;
 use App\Support\HakAkses;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
-use Filament\View\PanelsIconAlias;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Tables\Columns\TextColumn;
+use Filament\View\PanelsIconAlias;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +24,10 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Modul Keuangan: satu instance per request (matriks hak akses, bulan tutup buku, peta penanda nama dibaca sekali).
+        $this->app->scoped(PermissionService::class);
+        $this->app->scoped(PeriodLockService::class);
+        $this->app->scoped(PenandaNamaService::class);
     }
 
     public function boot(): void

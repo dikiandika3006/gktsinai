@@ -19,6 +19,7 @@ const FundRequestDetailPage = lazy(() => import('@/features/fund-requests/FundRe
 const CategoriesPage = lazy(() => import('@/features/categories/CategoriesPage'))
 const CashAccountsPage = lazy(() => import('@/features/cash-accounts/CashAccountsPage'))
 const TitheMembersPage = lazy(() => import('@/features/tithe-members/TitheMembersPage'))
+const PenandaNamaPage = lazy(() => import('@/features/penanda-nama/PenandaNamaPage'))
 const ActivityLogsPage = lazy(() => import('@/features/activity-logs/ActivityLogsPage'))
 const PermissionsPage = lazy(() => import('@/features/permissions/PermissionsPage'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
@@ -74,6 +75,10 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute module="tithe_members" />}>
                 <Route path="tithe-members" element={<TitheMembersPage />} />
+              </Route>
+              {/* Menautkan nama ke data jemaat: admin & bendahara. */}
+              <Route element={<ProtectedRoute roles={['admin', 'bendahara']} />}>
+                <Route path="penanda-nama" element={<PenandaNamaPage />} />
               </Route>
               <Route element={<ProtectedRoute roles={['admin']} />}>
                 <Route path="activity-logs" element={<ActivityLogsPage />} />

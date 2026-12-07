@@ -21,6 +21,7 @@ use App\Keuangan\Http\Controllers\Api\InsightController;
 use App\Keuangan\Http\Controllers\Api\MeController;
 use App\Keuangan\Http\Controllers\Api\OfferingReportController;
 use App\Keuangan\Http\Controllers\Api\OfferingSettingController;
+use App\Keuangan\Http\Controllers\Api\PenandaNamaController;
 use App\Keuangan\Http\Controllers\Api\PeriodLockController;
 use App\Keuangan\Http\Controllers\Api\PermissionController;
 use App\Keuangan\Http\Controllers\Api\RecurringExpenseController;
@@ -138,6 +139,13 @@ Route::middleware(['auth', 'keuangan'])->group(function () {
         Route::post('/period-locks', [PeriodLockController::class, 'store']);
         Route::post('/bank-reconciliations', [BankReconciliationController::class, 'store']);
         Route::delete('/bank-reconciliations/{bank_reconciliation}', [BankReconciliationController::class, 'destroy']);
+    });
+    // Penandaan nama pemberi/pihak ke jemaat (data jemaat, jadi admin & bendahara saja).
+    Route::middleware('keuangan.role:admin,bendahara')->prefix('penanda-nama')->controller(PenandaNamaController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store')->middleware('throttle:60,1');
+        Route::delete('/', 'destroy');
+        Route::get('/jemaat', 'jemaat');
     });
     Route::delete('/period-locks/{month}', [PeriodLockController::class, 'destroy'])->middleware('keuangan.role:admin')->where('month', '\d{4}-\d{2}');
     Route::get('/reports/secretariat', [ReportController::class, 'secretariat'])->middleware('keuangan.permission:report_secretariat,view');

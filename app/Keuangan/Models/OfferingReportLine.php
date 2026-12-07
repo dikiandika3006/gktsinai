@@ -3,6 +3,7 @@
 namespace App\Keuangan\Models;
 
 use App\Keuangan\Enums\OfferingSection;
+use App\Keuangan\Services\PenandaNamaService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['offering_report_id', 'section', 'offering_fund_id', 'label', 'name', 'amount', 'destination_cash_account_id', 'destination_note', 'sort_order'])]
 class OfferingReportLine extends Model
 {
+    protected static function booted(): void
+    {
+        // Penanda jemaat dari nama pemberi (alias / nomor perpuluhan yang sudah ditandai).
+        static::saving(fn (OfferingReportLine $l) => $l->member_id = app(PenandaNamaService::class)->resolve($l->name));
+    }
+
     protected function casts(): array
     {
         return [

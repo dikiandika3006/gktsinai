@@ -4,6 +4,7 @@ namespace App\Keuangan\Models;
 
 use App\Keuangan\Enums\TransactionType;
 use App\Keuangan\Models\Concerns\LogsActivity;
+use App\Keuangan\Services\PenandaNamaService;
 use App\Keuangan\Services\PeriodLockService;
 use App\Models\User;
 use Database\Factories\Keuangan\Models\TransactionFactory;
@@ -42,6 +43,8 @@ class Transaction extends Model
         // Tutup buku: tanggal lama maupun baru tidak boleh berada di bulan yang sudah dikunci.
         $guard = fn (Transaction $t) => app(PeriodLockService::class)->ensureOpen($t->date, $t->getOriginal('date'));
         static::saving($guard);
+        // Penanda jemaat dari nama pihak (alias / nomor perpuluhan yang sudah ditandai).
+        static::saving(fn (Transaction $t) => $t->member_id = app(PenandaNamaService::class)->resolve($t->counterparty));
         static::deleting($guard);
         static::restoring($guard);
     }
