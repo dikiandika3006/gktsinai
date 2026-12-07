@@ -4,6 +4,7 @@
 #
 # Menarik branch "deploy" terbaru, lalu jika ada deploy baru (DEPLOYED_COMMIT berubah):
 # migrate database + bersihkan cache. Selain itu langsung keluar.
+# (storage:link tidak dipakai: fungsi exec() dimatikan hosting & public/storage tidak dibutuhkan.)
 # Paksa jalan ulang (mis. setelah mengubah .env): hapus storage/app/.last_deployed
 set -eu
 
@@ -44,7 +45,6 @@ log "Deploy $CURRENT dimulai ($($PHP_BIN -r 'echo PHP_VERSION;'))"
 {
     $PHP_BIN artisan migrate --no-ansi --force --no-interaction
     $PHP_BIN artisan optimize:clear --no-ansi
-    [ -e public/storage ] || $PHP_BIN artisan storage:link --no-ansi || true
 } >> "$LOG" 2>&1 || { log "GAGAL: lihat pesan di atas."; exit 1; }
 
 echo "$CURRENT" > storage/app/.last_deployed
