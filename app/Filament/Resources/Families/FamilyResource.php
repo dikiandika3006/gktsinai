@@ -113,6 +113,15 @@ class FamilyResource extends Resource
                 TextEntry::make('google_maps_url')->label('Google Maps')->visible($kontak)
                     ->state(fn (Family $record) => $record->google_maps_url ? 'Buka di Google Maps' : null)->placeholder('-')
                     ->url(fn (Family $record) => $record->google_maps_url, true)->color('primary')->icon(Heroicon::OutlinedMapPin),
+                TextEntry::make('dimutakhirkan_at')->label('Terakhir dimutakhirkan keluarga')
+                    ->formatStateUsing(fn ($state, Family $r) => $state->translatedFormat('j M Y').' ('.$state->diffForHumans().')'
+                        .($r->dimutakhirkanOleh ? ' · disetujui '.$r->dimutakhirkanOleh->name : ''))
+                    ->placeholder('Belum pernah')
+                    ->color(fn (Family $r) => $r->dimutakhirkan_at?->gt(now()->subYear()) ? 'success' : 'warning')
+                    ->icon(Heroicon::OutlinedCheckBadge)->columnSpan(2),
+                TextEntry::make('data_diubah_at')->label('Data KK terakhir diubah')
+                    ->formatStateUsing(fn ($state, Family $r) => $state->translatedFormat('j M Y, H:i').($r->diubahOleh ? ' · '.$r->diubahOleh->name : ''))
+                    ->placeholder('-')->icon(Heroicon::OutlinedClock)->columnSpan(2),
                 TextEntry::make('notes')->label('Catatan')->columnSpanFull(),
             ]),
             Section::make('Lokasi')->collapsible()->visible($kontak)->schema([
@@ -155,6 +164,9 @@ class FamilyResource extends Resource
                         'tepat', 'manual' => 'success', 'perkiraan' => 'warning', 'gagal' => 'danger', default => 'gray'
                     }),
                 TextColumn::make('lastVisit.realized_date')->label('Terakhir dikunjungi')->date('d/m/Y')->placeholder('Belum pernah'),
+                TextColumn::make('dimutakhirkan_at')->label('Dimutakhirkan')->date('d/m/Y')->sortable()->placeholder('Belum pernah')
+                    ->color(fn (Family $r) => $r->dimutakhirkan_at?->gt(now()->subYear()) ? 'success' : 'warning')->toggleable(),
+                TextColumn::make('data_diubah_at')->label('Data diubah')->dateTime('d/m/Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('region_id')->label('Wilayah')->multiple()->relationship('region', 'name'),
@@ -178,6 +190,14 @@ class FamilyResource extends Resource
                         'kepala_ganda' => $query->whereHas('members', fn ($m) => $m->where('family_relation', 'kepala'), '>', 1),
                         'hubungan_kosong' => $query->whereHas('members', fn ($m) => $m->whereNull('family_relation')),
                         'kosong' => $query->doesntHave('members'),
+                        default => $query,
+                    }),
+                SelectFilter::make('kemutakhiran')->label('Pemutakhiran data')
+                    ->options(['belum' => 'Belum pernah dimutakhirkan', 'lama' => 'Lebih dari 1 tahun / belum pernah', 'baru' => 'Dimutakhirkan dalam 1 tahun'])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        'belum' => $query->whereNull('dimutakhirkan_at'),
+                        'lama' => $query->where(fn ($q) => $q->whereNull('dimutakhirkan_at')->orWhere('dimutakhirkan_at', '<', now()->subYear())),
+                        'baru' => $query->where('dimutakhirkan_at', '>=', now()->subYear()),
                         default => $query,
                     }),
                 SelectFilter::make('kunjungan')->label('Kunjungan')

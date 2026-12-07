@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Jobs\GeocodeFamily;
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\TandaDataDiubah;
 use App\Support\HakAkses;
 use App\Support\Telepon;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,7 +15,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Family extends Model
 {
-    use Auditable;
+    use Auditable, TandaDataDiubah;
+
+    /** Kolom sistem (geocoding, usulan wilayah, pemutakhiran): tidak dihitung sebagai "data diubah". */
+    public const KOLOM_SISTEM = ['code', 'latitude', 'longitude', 'geocode_status', 'geocoded_at', 'suggested_region_id', 'dimutakhirkan_at', 'dimutakhirkan_oleh'];
 
     protected $guarded = ['id'];
 
@@ -24,6 +28,8 @@ class Family extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'geocoded_at' => 'datetime',
+            'data_diubah_at' => 'datetime',
+            'dimutakhirkan_at' => 'datetime',
         ];
     }
 
@@ -95,6 +101,11 @@ class Family extends Model
     public function head(): BelongsTo
     {
         return $this->belongsTo(Member::class, 'head_member_id');
+    }
+
+    public function dimutakhirkanOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dimutakhirkan_oleh');
     }
 
     public function members(): HasMany

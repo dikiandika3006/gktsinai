@@ -15,7 +15,7 @@ trait Auditable
         static::created(fn (Model $m) => static::writeAudit($m, 'dibuat', [], $m->getAttributes()));
 
         static::updated(function (Model $m) {
-            $baru = collect($m->getChanges())->except(['updated_at'])->all();
+            $baru = collect($m->getChanges())->except(['updated_at', 'data_diubah_at', 'data_diubah_oleh', 'dimutakhirkan_at', 'dimutakhirkan_oleh'])->all();
             if ($baru === []) {
                 return;
             }
@@ -28,7 +28,7 @@ trait Auditable
 
     protected static function writeAudit(Model $m, string $event, array $lama, array $baru): void
     {
-        $bersih = fn (array $a) => collect($a)->except(['created_at', 'updated_at'])
+        $bersih = fn (array $a) => collect($a)->except(['created_at', 'updated_at', 'data_diubah_at', 'data_diubah_oleh', 'dimutakhirkan_at', 'dimutakhirkan_oleh'])
             ->map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d H:i:s') : $v)->all();
 
         AuditLog::create([

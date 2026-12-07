@@ -35,10 +35,10 @@ class MemberEvent extends Model
                 'nikah' => $e->date ? $m->fill(['marriage_date' => $e->date]) : null,
                 default => null,
             };
-            if ($m->isDirty()) {
-                $m->save();
-            }
+            // Riwayat (baptis, sidi, nikah, ...) bagian dari data jemaat: tandai diubah.
+            $m->tandaiDiubah()->save();
         });
+        static::deleted(fn (MemberEvent $e) => $e->member?->tandaiDiubah()->save());
     }
 
     public function member(): BelongsTo

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\TandaDataDiubah;
 use App\Services\DuplicateFinder;
 use App\Support\HakAkses;
 use App\Support\Opsi;
@@ -17,7 +18,10 @@ use Illuminate\Support\Facades\Cache;
 
 class Member extends Model
 {
-    use Auditable;
+    use Auditable, TandaDataDiubah;
+
+    /** Kolom sistem/impor: perubahannya tidak dihitung sebagai "data diubah". */
+    public const KOLOM_SISTEM = ['code', 'legacy_status', 'legacy_region', 'legacy_family_code', 'legacy_address'];
 
     protected $guarded = ['id'];
 
@@ -28,6 +32,7 @@ class Member extends Model
             'marriage_date' => 'date',
             'death_date' => 'date',
             'joined_at' => 'date',
+            'data_diubah_at' => 'datetime',
             'baptized_at_gkt' => 'boolean',
             'confirmed_at_gkt' => 'boolean',
         ];

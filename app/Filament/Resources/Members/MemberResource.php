@@ -180,6 +180,16 @@ class MemberResource extends Resource
                 TextEntry::make('confirmed_at_gkt')->label('Sidi di GKT')->formatStateUsing(fn ($state) => $state ? 'Ya' : 'Tidak'),
                 TextEntry::make('notes')->label('Catatan')->columnSpanFull(),
             ]),
+            Section::make('Kemutakhiran data')->columns(2)->compact()->schema([
+                TextEntry::make('data_diubah_at')->label('Data terakhir diubah')
+                    ->formatStateUsing(fn ($state, Member $r) => $state->translatedFormat('j M Y, H:i').($r->diubahOleh ? ' · '.$r->diubahOleh->name : ''))
+                    ->placeholder('-')->icon(Heroicon::OutlinedClock),
+                TextEntry::make('family.dimutakhirkan_at')->label('Terakhir dimutakhirkan keluarga')
+                    ->formatStateUsing(fn ($state) => $state->translatedFormat('j M Y').' ('.$state->diffForHumans().')')
+                    ->placeholder('Belum pernah')
+                    ->color(fn (Member $r) => $r->family?->dimutakhirkan_at?->gt(now()->subYear()) ? 'success' : 'warning')
+                    ->icon(Heroicon::OutlinedCheckBadge),
+            ]),
             Section::make('Anggota keluarga')->collapsible()->schema([
                 ViewEntry::make('keluarga')->hiddenLabel()->view('filament.keluarga.entry'),
             ]),
