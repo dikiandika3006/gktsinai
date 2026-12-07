@@ -29,6 +29,19 @@ export function WartaSheet({ report }: { report: OfferingReport }) {
   const of = (section: OfferingLine['section']) => lines.filter((l) => l.section === section)
   const s = report.summary.sections
   const expenses = of('pengeluaran')
+  const tables: TableProps[] = [
+    { title: 'Penerimaan Ibadah', rows: of('ibadah').map((l) => [l.label ?? '', l.amount]), total: s.ibadah },
+    { title: 'Perpuluhan', rows: of('perpuluhan').map((l) => [l.name ?? '', l.amount]), total: s.perpuluhan },
+    { title: 'Persembahan Syukur', rows: of('syukur').map((l) => [l.name ?? '', l.amount]), total: s.syukur },
+    {
+      title: 'Persembahan Lain',
+      rows: of('lainnya').map((l) => [l.name ? `${l.label ?? ''} (${l.name})` : (l.label ?? ''), l.amount]),
+      total: s.lainnya,
+    },
+    ...(expenses.length > 0
+      ? [{ title: 'Pengeluaran (catatan)', rows: expenses.map((l): [string, number] => [[l.label, l.name].filter(Boolean).join(' · '), l.amount]), total: s.pengeluaran }]
+      : []),
+  ]
 
   return (
     <div className="warta-print w-[780px] max-w-none rounded-2xl bg-white p-7 font-sans text-[14px] font-medium text-neutral-900 shadow-sm">
@@ -47,18 +60,14 @@ export function WartaSheet({ report }: { report: OfferingReport }) {
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 items-start gap-x-6 gap-y-4">
-        <SheetTable title="Penerimaan Ibadah" rows={of('ibadah').map((l) => [l.label ?? '', l.amount])} total={s.ibadah} />
-        <SheetTable title="Perpuluhan" rows={of('perpuluhan').map((l) => [l.name ?? '', l.amount])} total={s.perpuluhan} />
-        <SheetTable title="Persembahan Syukur" rows={of('syukur').map((l) => [l.name ?? '', l.amount])} total={s.syukur} />
-        <SheetTable
-          title="Persembahan Lain"
-          rows={of('lainnya').map((l) => [l.name ? `${l.label ?? ''} (${l.name})` : (l.label ?? ''), l.amount])}
-          total={s.lainnya}
-        />
-        {expenses.length > 0 && (
-          <SheetTable title="Pengeluaran (catatan)" rows={expenses.map((l) => [[l.label, l.name].filter(Boolean).join(' · '), l.amount])} total={s.pengeluaran} />
-        )}
+      <div className="mt-4 flex items-start gap-x-6">
+        {balanceColumns(tables).map((col, c) => (
+          <div key={c} className="flex min-w-0 flex-1 flex-col gap-y-4">
+            {col.map((t) => (
+              <SheetTable key={t.title} {...t} />
+            ))}
+          </div>
+        ))}
       </div>
 
       <div className="mt-6 flex items-center justify-between border border-[#cfe9d6] border-l-[6px] border-l-[#2e9e55] bg-[#eef8f1] px-4 py-3">
@@ -69,7 +78,24 @@ export function WartaSheet({ report }: { report: OfferingReport }) {
   )
 }
 
-function SheetTable({ title, rows, total }: { title: string; rows: [string, number][]; total: number }) {
+type TableProps = { title: string; rows: [string, number][]; total: number }
+
+/**
+ * Bagi tabel ke dua kolom supaya lembar tidak memanjang ke bawah: tiap tabel (urutan tetap)
+ * masuk ke kolom yang saat itu lebih pendek. Tinggi = baris isi + judul + total.
+ */
+function balanceColumns(tables: TableProps[]): [TableProps[], TableProps[]] {
+  const cols: [TableProps[], TableProps[]] = [[], []]
+  const h = [0, 0]
+  for (const t of tables) {
+    const c = h[0] <= h[1] ? 0 : 1
+    cols[c].push(t)
+    h[c] += Math.max(t.rows.length, 1) + 2 + 1 // +1 jarak antartabel
+  }
+  return cols
+}
+
+function SheetTable({ title, rows, total }: TableProps) {
   return (
     <table className="w-full border-collapse">
       <thead>
