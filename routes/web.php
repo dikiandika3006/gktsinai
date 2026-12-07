@@ -43,3 +43,13 @@ Route::middleware('auth')->group(function () {
     // Kartu QR jemaat (dipindai aplikasi absensi Android)
     Route::get('/kartu-qr', [KartuController::class, 'show'])->name('kartu.qr');
 });
+
+// ---- Modul Keuangan (SPA React, pindahan aplikasi gkt) ----
+// Halaman /keuangan/* selalu lewat Laravel supaya tamu diarahkan ke login /admin dan
+// pengguna tanpa peran Keuangan ditolak. Aset build ada di public/keuangan-app (keuangan-ui/).
+Route::get('/keuangan/{halaman?}', function () {
+    $index = public_path('keuangan-app/index.html');
+    abort_unless(is_file($index), 503, 'Aplikasi Keuangan belum dibangun (npm run build di keuangan-ui).');
+
+    return response()->file($index, ['Cache-Control' => 'no-cache, no-store, must-revalidate']);
+})->where('halaman', '.*')->middleware(['auth', 'keuangan'])->name('keuangan');
