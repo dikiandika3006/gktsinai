@@ -101,6 +101,8 @@ class PemutakhiranTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame('disetujui', $u->refresh()->status);
+        Livewire::test(ListDataUpdates::class)->assertCanNotSeeTableRecords([$u])
+            ->set('tableFilters.semua.isActive', true)->assertCanSeeTableRecords([$u]);
         // Riwayat tetap terlihat setelah disetujui (data lama tersimpan).
         $this->assertContains('AYAH PMT:Tempat lahir', collect($u->perubahan['baris'])->map(fn ($b) => $b['siapa'].':'.$b['kolom'])->all());
         Livewire::test(ViewDataUpdate::class, ['record' => $u->id])->assertOk()->assertSee('Malang')->assertSee('Tempat lahir');
