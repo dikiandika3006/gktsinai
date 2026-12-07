@@ -104,6 +104,7 @@ Selama Tahap 1–3, gkt.cattleyaapp.com tetap menjadi tempat input. Begitu Tahap
 ### Tahap 5: Pasca-pindah
 - gkt read-only 1–2 bulan, lalu repo di-archive dan DB di-backup.
 - Integrasi: `tithe_members` dan nama pemberi persembahan ditautkan ke `members` (kode jemaat).
+  - Disepakati user (7 Des 2026, dikerjakan nanti): nama ditandai ke ORANG (member_id), bukan teks. Ejaan lain disimpan sebagai alias (kolom `alias` tithe_members). Salah ketik dicarikan kemiripan bunyi/huruf seperti pencarian absensi Android (mis. "Lim Ik Mei" → saran "Lie Ik Mei"), hanya SARAN dan dikonfirmasi bendahara. Data lama (±333 nama di mutasi) dikelompokkan otomatis jadi usulan untuk dicentang.
 - Keuangan di aplikasi Android.
 
 ## 6. Risiko & mitigasi
