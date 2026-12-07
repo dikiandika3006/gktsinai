@@ -107,6 +107,11 @@ class Family extends Model
         return $this->hasMany(Visit::class);
     }
 
+    public function dataUpdates(): HasMany
+    {
+        return $this->hasMany(DataUpdate::class);
+    }
+
     public function lastVisit(): HasOne
     {
         return $this->hasOne(Visit::class)->where('status', 'selesai')->latestOfMany('realized_date');

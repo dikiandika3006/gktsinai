@@ -3,10 +3,14 @@
 namespace App\Filament\Resources\Families\Pages;
 
 use App\Filament\Actions\KeluargaActions;
+use App\Filament\Resources\DataUpdates\DataUpdateResource;
 use App\Filament\Resources\Families\FamilyResource;
+use App\Services\PemutakhiranService;
+use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Support\Icons\Heroicon;
 
 class ViewFamily extends ViewRecord
 {
@@ -16,6 +20,12 @@ class ViewFamily extends ViewRecord
     {
         return [
             EditAction::make(),
+            // Link formulir untuk keluarga (dikirim lewat WA dari halaman pemutakhiran).
+            Action::make('pemutakhiran')->label('Minta update data')->icon(Heroicon::OutlinedChatBubbleLeftRight)->color('success')
+                ->visible(fn () => auth()->user()->can('update', $this->record))
+                ->action(fn () => $this->redirect(DataUpdateResource::getUrl('view', [
+                    'record' => app(PemutakhiranService::class)->linkUntuk($this->record),
+                ]))),
             KeluargaActions::pecah()->after(fn () => $this->redirect(FamilyResource::getUrl('view', ['record' => $this->record]))),
             ActionGroup::make([KeluargaActions::gabung()])->label('Lainnya')->button()->color('gray'),
         ];

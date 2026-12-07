@@ -4,6 +4,7 @@ use App\Http\Controllers\AbsenController;
 use App\Http\Controllers\GuestFormController;
 use App\Http\Controllers\KartuController;
 use App\Http\Controllers\PdfController;
+use App\Http\Controllers\PemutakhiranController;
 use App\Http\Controllers\SelfCheckinController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,10 @@ Route::get('/tamu/terima-kasih', [GuestFormController::class, 'thanks'])->name('
 Route::get('/c/{token}', [SelfCheckinController::class, 'show'])->name('checkin.self');
 Route::get('/c/{token}/cari', [SelfCheckinController::class, 'search'])->middleware('throttle:60,1')->name('checkin.search');
 Route::post('/c/{token}', [SelfCheckinController::class, 'store'])->middleware('throttle:30,1')->name('checkin.store');
+
+// Pemutakhiran data mandiri per KK (link dikirim lewat WA, berlaku 30 hari)
+Route::get('/perbarui/{token}', [PemutakhiranController::class, 'show'])->middleware('throttle:60,1')->name('perbarui.show');
+Route::post('/perbarui/{token}', [PemutakhiranController::class, 'store'])->middleware('throttle:10,1')->name('perbarui.store');
 
 // ---- Perlu login ----
 Route::middleware('auth')->group(function () {
@@ -39,6 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pdf/kk/{family}', [PdfController::class, 'family'])->name('pdf.family');
     Route::get('/pdf/rekap', [PdfController::class, 'rekap'])->name('pdf.rekap');
     Route::get('/pdf/bulanan', [PdfController::class, 'monthly'])->name('pdf.monthly');
+    Route::get('/pdf/tahunan', [PdfController::class, 'tahunan'])->name('pdf.tahunan');
 
     // Kartu QR jemaat (dipindai aplikasi absensi Android)
     Route::get('/kartu-qr', [KartuController::class, 'show'])->name('kartu.qr');

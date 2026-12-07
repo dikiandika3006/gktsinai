@@ -114,7 +114,10 @@ class Pemeliharaan extends Page
         if (! $this->pinJalan) {
             return;
         }
-        @set_time_limit(60);
+        // Jangan di tes: batas waktu berlaku untuk seluruh proses PHPUnit yang tersisa.
+        if (! app()->runningUnitTests()) {
+            @set_time_limit(60);
+        }
         foreach (array_splice($this->pinAntrean, 0, 3) as $i => $id) {
             if ($i > 0) {
                 usleep(1_100_000); // Nominatim: maks. 1 permintaan per detik

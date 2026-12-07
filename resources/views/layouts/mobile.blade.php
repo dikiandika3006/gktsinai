@@ -14,6 +14,7 @@
     <link rel="icon" href="{{ asset('logo-gkt.png') }}" type="image/png">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <title>@yield('title', 'Sistem Informasi Jemaat') - {{ config('sij.church_name') }}</title>
+    @stack('head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">

@@ -51,6 +51,17 @@ class PdfController extends Controller
         ])->setPaper('a4', 'landscape')->stream('rekap-wilayah-status.pdf');
     }
 
+    /** Laporan Statistik Jemaat Tahunan (bahan laporan sinode). */
+    public function tahunan(Request $request, \App\Services\StatistikTahunanService $svc)
+    {
+        abort_unless(auth()->user()->peran('super_admin', 'sekretariat', 'pendeta'), 403);
+        $tahun = (int) $request->query('tahun', now()->year);
+        abort_unless($tahun >= 2000 && $tahun <= now()->year, 404);
+
+        return Pdf::loadView('pdf.tahunan', ['s' => $svc->hitung($tahun)])
+            ->stream("statistik-jemaat-{$tahun}.pdf");
+    }
+
     /** PJ-06: laporan bulanan rapat majelis. */
     public function monthly(Request $request, GrowthService $svc, AttendanceService $att)
     {
