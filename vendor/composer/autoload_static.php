@@ -1056,6 +1056,7 @@ class ComposerStaticInit59df785bef77bca5cf62664d0301f1e1
         'App\\Models\\AuditLog' => __DIR__ . '/../..' . '/app/Models/AuditLog.php',
         'App\\Models\\Commission' => __DIR__ . '/../..' . '/app/Models/Commission.php',
         'App\\Models\\Concerns\\Auditable' => __DIR__ . '/../..' . '/app/Models/Concerns/Auditable.php',
+        'App\\Models\\Concerns\\TandaDataDiubah' => __DIR__ . '/../..' . '/app/Models/Concerns/TandaDataDiubah.php',
         'App\\Models\\DataUpdate' => __DIR__ . '/../..' . '/app/Models/DataUpdate.php',
         'App\\Models\\Family' => __DIR__ . '/../..' . '/app/Models/Family.php',
         'App\\Models\\FamilyChange' => __DIR__ . '/../..' . '/app/Models/FamilyChange.php',

@@ -284,6 +284,7 @@ return array(
     'App\\Models\\AuditLog' => $baseDir . '/app/Models/AuditLog.php',
     'App\\Models\\Commission' => $baseDir . '/app/Models/Commission.php',
     'App\\Models\\Concerns\\Auditable' => $baseDir . '/app/Models/Concerns/Auditable.php',
+    'App\\Models\\Concerns\\TandaDataDiubah' => $baseDir . '/app/Models/Concerns/TandaDataDiubah.php',
     'App\\Models\\DataUpdate' => $baseDir . '/app/Models/DataUpdate.php',
     'App\\Models\\Family' => $baseDir . '/app/Models/Family.php',
     'App\\Models\\FamilyChange' => $baseDir . '/app/Models/FamilyChange.php',

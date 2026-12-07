@@ -14,6 +14,8 @@ use Filament\Actions\ViewAction;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,10 +73,15 @@ class DataUpdateResource extends Resource
                     ->description(fn (DataUpdate $r) => $r->submitted_at?->format('d/m/Y H:i')),
                 TextColumn::make('expires_at')->label('Berlaku s.d.')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
             ])
+            // Bawaan: hanya yang belum selesai (belum diisi / perlu diperiksa); centang "Tampilkan semua" atau pilih status untuk melihat sisanya.
+            ->modifyQueryUsing(fn (Builder $query, $livewire) => ($livewire->tableFilters['semua']['isActive'] ?? false) || filled($livewire->tableFilters['status']['value'] ?? null)
+                ? $query : $query->whereIn('status', ['menunggu', 'masuk']))
             ->filters([
+                Filter::make('semua')->label('Tampilkan semua (termasuk yang sudah disetujui/ditolak)')->checkbox()->query(fn (Builder $query) => $query),
                 SelectFilter::make('status')->options(DataUpdate::STATUS),
                 SelectFilter::make('region')->label('Wilayah')->relationship('family.region', 'name'),
-            ])
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(3)
             ->recordActions([
                 ViewAction::make()->label(fn (DataUpdate $r) => $r->status === 'masuk' ? 'Periksa' : 'Lihat'),
                 self::kirimWa(),

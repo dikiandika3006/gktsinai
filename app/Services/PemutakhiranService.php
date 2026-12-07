@@ -272,6 +272,7 @@ class PemutakhiranService
                 $this->terapkanSakramen($m->load('events'), $isi);
             }
 
+            $f->forceFill(['dimutakhirkan_at' => now(), 'dimutakhirkan_oleh' => $oleh->id])->save();
             $u->update(['status' => 'disetujui', 'perubahan' => $riwayat, 'reviewed_by' => $oleh->id, 'reviewed_at' => now(), 'review_note' => $catatan]);
         });
     }
