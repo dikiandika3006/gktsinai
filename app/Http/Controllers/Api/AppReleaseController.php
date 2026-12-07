@@ -29,6 +29,7 @@ class AppReleaseController extends Controller
             'mandatory' => AppRelease::active()->where('is_mandatory', true)->where('version_code', '>', $current)->exists(),
             'url' => route('app.download', $r),
             'date' => $r->created_at?->toDateString(),
+            'time' => $r->created_at?->format('H:i'),
         ]);
     }
 

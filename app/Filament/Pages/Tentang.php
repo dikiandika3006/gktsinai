@@ -59,6 +59,7 @@ class Tentang extends Page
             'aturan' => Konten::ATURAN,
             'riwayat' => Konten::RIWAYAT,
             'stat' => ['jemaat' => Member::count(), 'kk' => Family::count()],
+            'deployTerakhir' => $this->deployTerakhir(),
             'bolehBackup' => $this->bolehBackup(),
             'unlocked' => $this->unlocked(),
         ];
@@ -69,6 +70,20 @@ class Tentang extends Page
         }
 
         return $data;
+    }
+
+    /** Waktu deploy terakhir di server: file ini ditulis deploy/post-deploy.sh setelah migrate selesai. */
+    protected function deployTerakhir(): ?string
+    {
+        $file = storage_path('app/.last_deployed');
+        if (! is_file($file)) {
+            return null;
+        }
+
+        return \Illuminate\Support\Carbon::createFromTimestamp(filemtime($file))
+            ->setTimezone(config('app.timezone'))
+            ->locale('id')
+            ->translatedFormat('j F Y, H:i').' WIB';
     }
 
     protected function bolehBackup(): bool

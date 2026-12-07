@@ -27,6 +27,7 @@ data class UpdateInfo(
     val mandatory: Boolean,
     val url: String,
     val date: String?,
+    val time: String? = null,
 )
 
 /**
@@ -69,6 +70,7 @@ class Updater(private val context: Context, private val store: Store) {
             mandatory = o.optBoolean("mandatory"),
             url = o.optString("url"),
             date = o.str("date"),
+            time = o.str("time"),
         )
     }
 

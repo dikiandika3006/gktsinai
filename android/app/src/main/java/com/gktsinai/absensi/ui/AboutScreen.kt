@@ -198,7 +198,7 @@ private fun UpdateBody(state: Upd, updater: Updater, onCheck: () -> Unit, onDown
 @Composable
 private fun InfoVersi(info: UpdateInfo) {
     Text(
-        "Versi baru ${info.versionName}" + (info.date?.let { " · ${tanggalPanjang(it)}" } ?: ""),
+        "Versi baru ${info.versionName}" + (info.date?.let { " · ${tanggalPanjang(it)}" + (info.time?.let { t -> ", $t WIB" } ?: "") } ?: ""),
         fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer,
     )
     if (info.mandatory) Text("Pembaruan wajib", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
