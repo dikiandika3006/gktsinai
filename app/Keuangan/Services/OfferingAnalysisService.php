@@ -5,6 +5,7 @@ namespace App\Keuangan\Services;
 use App\Keuangan\Enums\OfferingSection;
 use App\Keuangan\Models\OfferingReportLine;
 use App\Keuangan\Models\TitheMember;
+use App\Models\Member;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -80,13 +81,20 @@ class OfferingAnalysisService
             return $byName->get($normalized);
         };
 
+        // Nama yang sudah ditandai ke jemaat (menu Penandaan Nama) digabung per jemaat, walau ejaannya beda.
+        $jemaat = Member::query()->whereIn('id', $lines->pluck('member_id')->filter()->unique())->pluck('name', 'id');
+
         $rows = $lines->groupBy(function (OfferingReportLine $l) use ($memberOf) {
+            if ($l->member_id) {
+                return '@'.$l->member_id;
+            }
             $member = $memberOf($l->name);
 
             return $member ? '#'.$member->code : Str::lower(preg_replace('/\s+/', ' ', trim($l->name)));
         })
-            ->map(function (Collection $items) use ($emptyMonths, $memberOf) {
-                $member = $memberOf($items->first()->name);
+            ->map(function (Collection $items) use ($emptyMonths, $memberOf, $jemaat) {
+                $member = $items->map(fn (OfferingReportLine $l) => $memberOf($l->name))->filter()->first();
+                $namaJemaat = $items->first()->member_id ? $jemaat[$items->first()->member_id] ?? null : null;
                 $months = $emptyMonths;
                 foreach ($items as $l) {
                     $m = $l->report->service_date->format('m');
@@ -95,9 +103,9 @@ class OfferingAnalysisService
                 $bySection = fn (OfferingSection $s) => round((float) $items->filter(fn ($l) => $l->section === $s)->sum('amount'), 2);
 
                 return [
-                    'name' => $member?->label ?? preg_replace('/\s+/', ' ', trim($items->first()->name)),
+                    'name' => $member?->label ?? $namaJemaat ?? preg_replace('/\s+/', ' ', trim($items->first()->name)),
                     'code' => $member?->code,
-                    'member_name' => $member?->name,
+                    'member_name' => $namaJemaat ?? $member?->name,
                     'months' => $months,
                     'perpuluhan' => $bySection(OfferingSection::Perpuluhan),
                     'syukur' => $bySection(OfferingSection::Syukur),
