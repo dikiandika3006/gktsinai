@@ -522,6 +522,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Link formulir pemutakhiran data KK (dipakai ulang bila masih aktif) untuk dibagikan lewat WA. */
+    suspend fun linkPemutakhiran(familyId: Int): com.gktsinai.absensi.data.LinkPemutakhiran? {
+        busy = true
+        return try {
+            fetch { com.gktsinai.absensi.data.LinkPemutakhiran.from(api.post("kk/$familyId/pemutakhiran")) }
+        } finally {
+            busy = false
+        }
+    }
+
     /** Kirim aksi KK (pindah/pecah/gabung); tampilkan hasil + catatan server. */
     private suspend fun aksiKk(path: String, body: JSONObject, pesan: (JSONObject) -> String): Boolean {
         busy = true

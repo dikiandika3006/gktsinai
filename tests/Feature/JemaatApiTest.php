@@ -257,4 +257,21 @@ class JemaatApiTest extends TestCase
         // Peran tanpa hak ubah ditolak.
         $this->postJson("/api/kk/{$baru}/gabung", ['tujuan_id' => $baru], $this->h('absensi'))->assertForbidden();
     }
+
+    public function test_link_pemutakhiran_dari_hp(): void
+    {
+        $h = $this->h();
+        $id = $this->postJson('/api/jemaat', ['name' => 'KEPALA LINK', 'phone' => '081311112222'], $h)->assertCreated()->json('id');
+        $kk = Member::find($id)->family_id;
+
+        $a = $this->postJson("/api/kk/{$kk}/pemutakhiran", [], $h)->assertOk()
+            ->assertJsonPath('status', 'Belum diisi')->assertJsonPath('nomor', '+6281311112222')->json();
+        $this->assertStringContainsString('/perbarui/', $a['url']);
+        $this->assertStringContainsString('wa.me/6281311112222', $a['wa_url']);
+        $this->assertStringContainsString($a['url'], $a['pesan']);
+        $this->assertSame($a['id'], $this->postJson("/api/kk/{$kk}/pemutakhiran", [], $h)->json('id'), 'Link aktif dipakai ulang');
+        $this->assertNotNull(\App\Models\DataUpdate::find($a['id'])->sent_at);
+
+        $this->postJson("/api/kk/{$kk}/pemutakhiran", [], $this->h('absensi'))->assertForbidden();
+    }
 }

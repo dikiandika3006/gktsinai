@@ -109,6 +109,19 @@ data class FamilyInfo(
     val bisaUbah: Boolean, val members: List<FamilyMember>, val regionId: String? = null,
 )
 
+/** Link formulir pemutakhiran data untuk satu KK. */
+data class LinkPemutakhiran(
+    val url: String, val pesan: String, val waUrl: String, val nomor: String?,
+    val status: String, val diisi: String?, val berlaku: String,
+) {
+    companion object {
+        fun from(o: JSONObject) = LinkPemutakhiran(
+            o.optString("url"), o.optString("pesan"), o.optString("wa_url"), o.str("nomor"),
+            o.optString("status"), o.str("diisi"), o.optString("berlaku"),
+        )
+    }
+}
+
 /** Satu baris riwayat KK: pindah/pecah/gabung KK atau jadi kepala. */
 data class RiwayatKk(val date: String?, val jenis: String, val ringkasan: String, val catatan: String?, val oleh: String?)
 

@@ -240,8 +240,60 @@ private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onAks
                         ) { Text(a.judul, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
                     }
                 }
+                KirimLinkPemutakhiran(vm, f.id)
             }
         }
+    }
+}
+
+/** Tombol + dialog: kirim link formulir pemutakhiran data ke keluarga lewat WA atau aplikasi lain. */
+@Composable
+private fun KirimLinkPemutakhiran(vm: AppViewModel, familyId: Int) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var link by remember(familyId) { mutableStateOf<com.gktsinai.absensi.data.LinkPemutakhiran?>(null) }
+    fun buka(i: android.content.Intent) = runCatching { ctx.startActivity(i) }
+
+    androidx.compose.material3.Button(
+        onClick = { scope.launch { link = vm.linkPemutakhiran(familyId) } },
+        enabled = !vm.busy,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF25D366)),
+    ) {
+        Icon(Icons.Filled.Phone, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Kirim link update data")
+    }
+
+    link?.let { l ->
+        AlertDialog(
+            onDismissRequest = { link = null },
+            title = { Text("Link update data keluarga") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Keluarga membuka link ini dan melengkapi datanya sendiri. Sekretariat memeriksa sebelum data disimpan.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    InfoRow("Status", l.status + (l.diisi?.let { " (" + tanggalPendek(it.take(10)) + ")" } ?: ""))
+                    InfoRow("Kirim ke", l.nomor ?: "Belum ada No. HP — pilih kontak di WhatsApp")
+                    InfoRow("Berlaku s.d.", tanggalPanjang(l.berlaku))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    buka(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(l.waUrl)))
+                    link = null
+                }) { Text("WhatsApp") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        val kirim = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, l.pesan)
+                        buka(android.content.Intent.createChooser(kirim, "Bagikan link update data"))
+                        link = null
+                    }) { Text("Bagikan…") }
+                    TextButton(onClick = { link = null }) { Text("Tutup") }
+                }
+            },
+        )
     }
 }
 
