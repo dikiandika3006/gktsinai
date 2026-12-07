@@ -44,6 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pdf/kk/{family}', [PdfController::class, 'family'])->name('pdf.family');
     Route::get('/pdf/rekap', [PdfController::class, 'rekap'])->name('pdf.rekap');
     Route::get('/pdf/bulanan', [PdfController::class, 'monthly'])->name('pdf.monthly');
+    Route::get('/pdf/tahunan', [PdfController::class, 'tahunan'])->name('pdf.tahunan');
 
     // Kartu QR jemaat (dipindai aplikasi absensi Android)
     Route::get('/kartu-qr', [KartuController::class, 'show'])->name('kartu.qr');

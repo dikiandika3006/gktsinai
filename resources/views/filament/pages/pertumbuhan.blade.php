@@ -1,4 +1,12 @@
 <x-filament-panels::page>
+    <x-filament::tabs>
+        <x-filament::tabs.item :active="$this->tab === 'ringkasan'" wire:click="$set('tab', 'ringkasan')" icon="heroicon-o-chart-bar">Ringkasan & tren</x-filament::tabs.item>
+        <x-filament::tabs.item :active="$this->tab === 'tahunan'" wire:click="$set('tab', 'tahunan')" icon="heroicon-o-document-chart-bar">Statistik tahunan (sinode)</x-filament::tabs.item>
+    </x-filament::tabs>
+
+    @if ($this->tab === 'tahunan')
+        @include('filament.pages.statistik-tahunan', ['s' => $stat, 'pilihanTahun' => $pilihanTahun])
+    @else
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem">
         @foreach ($summary as $label => $n)
             <x-filament::section compact>
@@ -74,4 +82,5 @@
             </tbody>
         </table>
     </x-filament::section>
+    @endif
 </x-filament-panels::page>

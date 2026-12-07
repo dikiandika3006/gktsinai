@@ -25,6 +25,9 @@ class GrowthTargetResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Laporan';
 
+    /** Dibuka dari tombol "Atur target" di halaman Pertumbuhan & Statistik (menu dikurangi). */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $slug = 'target-pertumbuhan';
 
     protected static ?int $navigationSort = 2;
