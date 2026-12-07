@@ -1,0 +1,1 @@
+import{c as e,t}from"./schemas-tQBlVSDD.js";function n(n){return e(t,n)}export{n as t};

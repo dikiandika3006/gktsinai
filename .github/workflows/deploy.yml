@@ -89,8 +89,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            keuangan-ui/package-lock.json
 
       - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+
+      # SPA Keuangan (React) -> public/keuangan-app
+      - name: Build Keuangan
+        working-directory: keuangan-ui
         run: |
           npm ci
           npm run build
@@ -114,7 +124,7 @@ jobs:
             --exclude '/.git' --exclude '/out/' --exclude '.github/' \
             --exclude '.env' --exclude '.env.backup' --exclude '.env.production' \
             --exclude '/node_modules/' --exclude '/tests/' --exclude '/phpunit.xml' \
-            --exclude '/android/' --exclude '/SRS/' --exclude '/dataasli/' \
+            --exclude '/android/' --exclude '/keuangan-ui/' --exclude '/SRS/' --exclude '/dataasli/' \
             ./ out/
           cp deploy/post-deploy.sh out/post-deploy.sh
           echo "$GITHUB_SHA" > out/DEPLOYED_COMMIT

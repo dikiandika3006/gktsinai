@@ -1,0 +1,1 @@
+import{l as e}from"./index-Cs4y9Z1E.js";function t(t,n){let r=e(t,n?.in);return r.setDate(1),r.setHours(0,0,0,0),r}export{t};

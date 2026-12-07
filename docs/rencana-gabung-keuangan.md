@@ -1,6 +1,6 @@
 # Rencana Penggabungan Aplikasi Keuangan (gkt) ke gktsinai
 
-Status: **berjalan**. Tahap 0: sisi GitHub selesai, aktivasi hPanel belum. Tahap 1: selesai 7 Des 2026 (akun bendahara dibuat di produksi). Berikutnya Tahap 2.
+Status: **berjalan**. Tahap 0: sisi GitHub selesai, aktivasi hPanel belum. Tahap 1: selesai 7 Des 2026 (akun bendahara dibuat di produksi). Tahap 2, 3, dan alat Tahap 4: selesai di lokal 7 Des 2026 (belum di-push), menunggu uji user. Berikutnya: uji lokal oleh user, push, lalu hari pindah.
 
 ## 1. Tujuan
 
@@ -85,11 +85,19 @@ Selama Tahap 1–3, gkt.cattleyaapp.com tetap menjadi tempat input. Begitu Tahap
 - Menu Pengguna & Hak Akses di SPA: daftar pengguna dihapus (dikelola di `/admin`). Matriks hak akses per peran tetap ada.
 - Fitur backup DB / pembaruan sistem gkt dimatikan, karena sudah diganti menu Pemeliharaan gktsinai.
 
+### Hasil Tahap 2–3 (7 Des 2026, lokal)
+- Backend: `app/Keuangan` (namespace `App\Keuangan`), route `routes/keuangan.php` (web + prefix `api/keuangan`, middleware `keuangan`, `keuangan.role`, `keuangan.permission`). `User::keuanganRole()`, `peranKeuangan()`, `keuanganBoleh()` menggantikan `role` / `hasRole` / `hasPermission` gkt. Peran viewer: `config/keuangan.php` `peran_viewer` (kosong).
+- Tidak ikut: login/logout API, Pengguna, Update Database, Backup (diganti /admin & deploy otomatis). Perintah `gkt:import-mutasi` dan `gkt:import-pocket` ikut.
+- Tes: 132 tes gkt di `tests/Feature/Keuangan` + `tests/Unit/Keuangan` lolos tanpa mengubah angka; `ModulKeuanganTest` untuk akses per peran.
+- SPA: `keuangan-ui/` → build ke `public/keuangan-app` (bukan `public/keuangan`, supaya Apache tidak menyajikan halaman tanpa cek login). Halaman `/keuangan/*` disajikan Laravel (`auth` + `keuangan`). Tombol "Sistem Jemaat" di sidebar; Keluar = logout /admin. CI membangun keuangan-ui.
+- Lampiran tersimpan di disk `local` (storage/app/private/attachments), sama dengan gkt.
+- Ikon Keuangan memakai `SIJ_KEUANGAN_URL`; di produksi ganti ke `/keuangan` pada hari pindah.
+
 ### Tahap 4: Pindah data & hari pindah (segera setelah Tahap 3)
 1. Backup DB gkt dan DB gktsinai serta folder lampiran.
 2. gkt dikunci (read-only).
-3. `keuangan:impor-dari-gkt`: menyalin semua tabel bisnis dengan `id` tetap, memetakan ulang kolom user lewat username, lalu menyalin folder `storage/app/attachments`.
-4. `keuangan:bandingkan`: saldo setiap kas dan kantong, total per kategori per bulan, laporan bulanan, rekap persembahan, dan realisasi anggaran **harus identik**. Kalau gagal, pindah dibatalkan dan gkt dibuka lagi.
+3. `php artisan keuangan:impor-dari-gkt --pasangan=gktsinai:admin --lampiran=<gkt>/storage/app/private --simpan`: menyalin semua tabel bisnis dengan `id` tetap (menimpa, bisa diulang), memetakan kolom user lewat username, mengganti `App\Models\X` → `App\Keuangan\Models\X` di kolom polymorphic, lalu menyalin file lampiran. Jalankan `keuangan:cocokkan-user --simpan` lebih dulu.
+4. `php artisan keuangan:bandingkan --pasangan=gktsinai:admin`: isi setiap tabel baris per baris + saldo per kas (uji lokal 7 Des: semua sama). Saldo setiap kas dan kantong, total per kategori per bulan, laporan bulanan, rekap persembahan, dan realisasi anggaran **harus identik**. Kalau gagal, pindah dibatalkan dan gkt dibuka lagi.
 5. Bendahara mulai input di `/admin` → ikon Keuangan. gkt.cattleyaapp.com dialihkan ke `/keuangan`.
 - **Rollback:** DB gkt tidak disentuh, jadi gkt tinggal dibuka lagi kalau ada masalah di hari-hari pertama.
 

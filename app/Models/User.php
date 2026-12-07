@@ -2,6 +2,10 @@
 
 namespace App\Models;
 
+use App\Keuangan\Enums\Module;
+use App\Keuangan\Enums\PermissionLevel;
+use App\Keuangan\Enums\UserRole as KeuanganRole;
+use App\Keuangan\Services\PermissionService;
 use App\Support\HakAkses;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
@@ -133,6 +137,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             $this->peran('super_admin') => 'admin',
             $this->peran('bendahara') => 'bendahara',
             $this->peran('sekretariat') => 'sekretariat',
+            ($viewer = config('keuangan.peran_viewer', [])) !== [] && $this->peran(...$viewer) => 'viewer',
             default => null,
         };
     }
@@ -140,6 +145,36 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function aksesKeuangan(): bool
     {
         return $this->financeRole() !== null;
+    }
+
+    /** Peran Keuangan sebagai enum modul Keuangan (pengganti kolom users.role di aplikasi gkt lama). */
+    public function keuanganRole(): ?KeuanganRole
+    {
+        return KeuanganRole::tryFrom((string) $this->financeRole());
+    }
+
+    /** Pengganti User::hasRole() gkt (nama hasRole sudah dipakai Spatie). */
+    public function peranKeuangan(KeuanganRole|string ...$roles): bool
+    {
+        $mine = $this->keuanganRole();
+
+        foreach ($roles as $role) {
+            if ($mine !== null && $mine === ($role instanceof KeuanganRole ? $role : KeuanganRole::from($role))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Hak akses modul Keuangan sesuai matriks Hak Akses Keuangan (pengganti User::hasPermission() gkt). */
+    public function keuanganBoleh(Module|string $module, PermissionLevel|string $level = PermissionLevel::View): bool
+    {
+        return app(PermissionService::class)->allows(
+            $this,
+            $module instanceof Module ? $module : Module::from($module),
+            $level instanceof PermissionLevel ? $level : PermissionLevel::from($level),
+        );
     }
 
     public function kelolaTamu(): bool
