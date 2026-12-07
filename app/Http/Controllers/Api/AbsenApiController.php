@@ -14,6 +14,7 @@ use App\Support\Opsi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -52,6 +53,30 @@ class AbsenApiController extends AbsenController
         if ($token instanceof PersonalAccessToken) {
             $token->delete();
         }
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Ganti password akun sendiri. Token login di HP lain dicabut; HP ini tetap masuk. */
+    public function gantiPassword(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => 'required|string',
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults()],
+        ], [
+            'password.confirmed' => 'Konfirmasi password baru tidak sama.',
+            'password.different' => 'Password baru harus berbeda dari password lama.',
+        ], ['password' => 'password baru']);
+
+        $user = $request->user();
+        if (! Hash::check($data['current_password'], $user->password)) {
+            throw ValidationException::withMessages(['current_password' => 'Password lama salah.']);
+        }
+
+        $user->forceFill(['password' => Hash::make($data['password'])])->save();
+
+        $token = $user->currentAccessToken();
+        $user->tokens()->when($token instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($token->getKey()))->delete();
 
         return response()->json(['ok' => true]);
     }

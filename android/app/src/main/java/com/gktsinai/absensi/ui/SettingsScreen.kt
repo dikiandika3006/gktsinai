@@ -15,12 +15,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +38,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,10 +47,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gktsinai.absensi.AppViewModel
 import com.gktsinai.absensi.BuildConfig
+import kotlinx.coroutines.launch
 
 /** Tab Pengaturan: akun, update aplikasi, dan tampilan (ukuran teks, kontras, tema; tersimpan di HP ini). */
 @Composable
@@ -52,6 +62,7 @@ fun SettingsScreen(vm: AppViewModel, adaUpdate: Boolean, snackbar: @Composable (
     val store = vm.store
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var askLogout by rememberSaveable { mutableStateOf(false) }
+    var gantiPw by rememberSaveable { mutableStateOf(false) }
     if (showAbout) {
         AboutScreen(vm) { showAbout = false }
         return
@@ -73,6 +84,9 @@ fun SettingsScreen(vm: AppViewModel, adaUpdate: Boolean, snackbar: @Composable (
                     Text(vm.profile?.userName.orEmpty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("Username: " + store.lastUsername, style = MaterialTheme.typography.bodyMedium, color = Muted)
                     Spacer(Modifier.size(10.dp))
+                    OutlinedButton(onClick = { gantiPw = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Lock, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Ganti password")
+                    }
                     OutlinedButton(onClick = { askLogout = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Keluar")
                     }
@@ -148,6 +162,8 @@ fun SettingsScreen(vm: AppViewModel, adaUpdate: Boolean, snackbar: @Composable (
         }
     }
 
+    if (gantiPw) GantiPasswordDialog(vm) { gantiPw = false }
+
     if (askLogout) {
         AlertDialog(
             onDismissRequest = { askLogout = false },
@@ -157,6 +173,55 @@ fun SettingsScreen(vm: AppViewModel, adaUpdate: Boolean, snackbar: @Composable (
             dismissButton = { TextButton(onClick = { askLogout = false }) { Text("Batal") } },
         )
     }
+}
+
+@Composable
+private fun GantiPasswordDialog(vm: AppViewModel, onClose: () -> Unit) {
+    var lama by rememberSaveable { mutableStateOf("") }
+    var baru by rememberSaveable { mutableStateOf("") }
+    var ulang by rememberSaveable { mutableStateOf("") }
+    var lihat by rememberSaveable { mutableStateOf(false) }
+    var proses by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val beda = ulang.isNotEmpty() && ulang != baru
+    val bisa = lama.isNotEmpty() && baru.length >= 8 && ulang == baru && !proses
+
+    @Composable
+    fun Field(value: String, label: String, error: String? = null, onChange: (String) -> Unit) = OutlinedTextField(
+        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
+        modifier = Modifier.fillMaxWidth(), isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        visualTransformation = if (lihat) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
+
+    AlertDialog(
+        onDismissRequest = { if (!proses) onClose() },
+        title = { Text("Ganti password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Field(lama, "Password lama") { lama = it }
+                Field(baru, "Password baru", if (baru.isNotEmpty() && baru.length < 8) "Minimal 8 karakter." else null) { baru = it }
+                Field(ulang, "Ulangi password baru", if (beda) "Tidak sama dengan password baru." else null) { ulang = it }
+                Row(Modifier.fillMaxWidth().clickable { lihat = !lihat }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = lihat, onCheckedChange = { lihat = it })
+                    Text("Tampilkan password")
+                }
+                Text("Login di HP lain dengan akun ini akan keluar otomatis.", style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = bisa, onClick = {
+                proses = true
+                scope.launch {
+                    val ok = vm.gantiPassword(lama, baru, ulang)
+                    proses = false
+                    if (ok) onClose()
+                }
+            }) { Text(if (proses) "Menyimpan…" else "Simpan") }
+        },
+        dismissButton = { TextButton(enabled = !proses, onClick = onClose) { Text("Batal") } },
+    )
 }
 
 @Composable

@@ -132,6 +132,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Ganti password; true bila berhasil. Password tersimpan ("Ingat saya") ikut diperbarui. */
+    suspend fun gantiPassword(lama: String, baru: String, ulang: String): Boolean {
+        val ok = fetch {
+            api.post("password", JSONObject().put("current_password", lama).put("password", baru).put("password_confirmation", ulang))
+        } != null
+        if (ok) {
+            if (store.ingatSaya && store.savedPassword != null) store.savedPassword = baru
+            say("Password berhasil diganti.")
+        }
+        return ok
+    }
+
     fun logout() = viewModelScope.launch {
         runCatching { api.post("logout") }
         syncJob?.cancel()

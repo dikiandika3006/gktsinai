@@ -33,6 +33,27 @@ class AbsenApiTest extends TestCase
         $this->getJson('/api/me')->assertStatus(401);
     }
 
+    public function test_ganti_password(): void
+    {
+        $lain = $this->token();
+        $h = ['Authorization' => 'Bearer '.$this->token()];
+
+        $this->postJson('/api/password', ['current_password' => 'salah', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123'], $h)
+            ->assertStatus(422)->assertJsonValidationErrors('current_password');
+        $this->postJson('/api/password', ['current_password' => 'password', 'password' => 'rahasia123', 'password_confirmation' => 'beda'], $h)
+            ->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->postJson('/api/password', ['current_password' => 'password', 'password' => 'rahasia123', 'password_confirmation' => 'rahasia123'], $h)
+            ->assertOk();
+
+        $this->postJson('/api/login', ['username' => 'absensi', 'password' => 'password'])->assertStatus(422);
+        $this->postJson('/api/login', ['username' => 'absensi', 'password' => 'rahasia123'])->assertOk();
+        // HP ini tetap masuk, token di HP lain dicabut.
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/me', $h)->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/me', ['Authorization' => 'Bearer '.$lain])->assertStatus(401);
+    }
+
     public function test_tamu_baru_dan_tamu_lama_lewat_api(): void
     {
         $h = ['Authorization' => 'Bearer '.$this->token()];
