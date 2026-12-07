@@ -231,10 +231,14 @@ private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onAks
             }
             if (f.bisaUbah && m.edit != null) {
                 HorizontalDivider()
-                FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.OutlinedButton(onClick = { onAksi(AksiKk.Pindah) }) { Text("Pindah KK") }
-                    if (f.members.size > 1) androidx.compose.material3.OutlinedButton(onClick = { onAksi(AksiKk.Pecah) }) { Text("Pecah KK") }
-                    androidx.compose.material3.OutlinedButton(onClick = { onAksi(AksiKk.Gabung) }) { Text("Gabung KK") }
+                // Satu baris: tombol dibagi rata, teks tidak dibungkus.
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOfNotNull(AksiKk.Pindah, AksiKk.Pecah.takeIf { f.members.size > 1 }, AksiKk.Gabung).forEach { a ->
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onAksi(a) }, modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                        ) { Text(a.judul, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
+                    }
                 }
             }
         }
