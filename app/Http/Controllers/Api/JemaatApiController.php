@@ -310,6 +310,7 @@ class JemaatApiController extends Controller
                 'code' => $f->code,
                 'address' => $kontak ? $f->address : null,
                 'region' => $f->region?->name,
+                'region_id' => $f->region_id,
                 'head_id' => $f->head_member_id,
                 'bisa_ubah' => $u->can('update', $f),
                 'members' => $f->members->map(fn (Member $m) => [
@@ -331,6 +332,10 @@ class JemaatApiController extends Controller
                 'is_head' => $f && $f->head_member_id === $member->id,
                 'kk' => $f && $u->can('update', $f) ? ['address' => $f->address, 'region_id' => $f->region_id] : null,
             ] : null,
+            'riwayat_kk' => $member->familyChanges()->with('user:id,name')->limit(20)->get()->map(fn (\App\Models\FamilyChange $c) => [
+                'date' => $c->created_at?->toDateString(), 'jenis' => \App\Models\FamilyChange::JENIS[$c->type] ?? $c->type,
+                'ringkasan' => $c->ringkasan, 'catatan' => $c->notes, 'oleh' => $c->user?->name,
+            ]),
             'ringkas' => ['hadir' => $hariHadir, 'dari' => $hariUmum, 'terakhir' => $riwayat->isEmpty() ? null : substr((string) $riwayat->first()->date, 0, 10)],
             'riwayat' => $riwayat->map(fn ($r) => [
                 'date' => substr((string) $r->date, 0, 10), 'ibadah' => $r->ibadah, 'kebaktian' => $r->kebaktian,
@@ -455,5 +460,99 @@ class JemaatApiController extends Controller
         $keluarga->jadikanKepala($baru, $data['hubungan_lama'] ?? 'lainnya');
 
         return response()->json(['ok' => true, 'name' => $baru->name]);
+    }
+
+    /**
+     * Pindah satu jemaat ke KK lain (family_id) atau ke KK baru (family_id kosong, jemaat jadi kepala).
+     * Bila yang pindah adalah kepala dan KK lama masih berisi, kepala_pengganti dipakai.
+     */
+    public function pindah(Request $request, Member $member, KeluargaService $keluarga)
+    {
+        $u = $request->user();
+        abort_unless($u->can('update', $member), 403, 'Anda tidak boleh mengubah data jemaat ini.');
+        $data = $request->validate([
+            'family_id' => 'nullable|integer',
+            'family_relation' => ['nullable', Rule::in(array_keys(collect(Opsi::HUBUNGAN)->except('kepala')->all()))],
+            'jadi_kepala' => 'boolean',
+            'kepala_pengganti' => 'nullable|integer',
+            'address' => 'nullable|string|max:1000',
+            'region_id' => 'nullable|integer|exists:regions,id',
+            'catatan' => 'nullable|string|max:255',
+        ]);
+        $tujuan = null;
+        if (! empty($data['family_id'])) {
+            $tujuan = Family::visibleTo($u)->find($data['family_id']);
+            abort_unless($tujuan && $u->can('update', $tujuan), 422, 'KK tujuan tidak ditemukan.');
+            abort_if($tujuan->id === $member->family_id, 422, 'Jemaat sudah di KK ini.');
+        }
+        $asal = $member->family;
+        abort_if($asal && ! $u->can('update', $asal), 403, 'Anda tidak boleh mengubah KK asal.');
+
+        $hasil = $this->jalankan(fn () => $keluarga->pindah(collect([$member]), $tujuan, [
+            'hubungan' => $tujuan ? ($data['family_relation'] ?? 'lainnya') : null,
+            'kepala_id' => (! $tujuan || ($data['jadi_kepala'] ?? false)) ? $member->id : null,
+            'kepala_pengganti' => $asal && ! empty($data['kepala_pengganti']) ? [$asal->id => (int) $data['kepala_pengganti']] : [],
+            'data_kk' => collect($data)->only(['address', 'region_id'])->all(),
+            'jenis' => $tujuan ? 'pindah' : 'pecah',
+            'catatan' => $data['catatan'] ?? null,
+        ]));
+
+        return response()->json(['ok' => true, 'family_id' => $hasil['family']->id, 'code' => $hasil['family']->code, 'catatan' => $hasil['catatan']]);
+    }
+
+    /** Pecah KK: anggota terpilih keluar membentuk KK baru dengan kepala_id sebagai kepalanya. */
+    public function pecah(Request $request, Family $family, KeluargaService $keluarga)
+    {
+        abort_unless($request->user()->can('update', $family), 403, 'Anda tidak boleh mengubah KK ini.');
+        $data = $request->validate([
+            'member_ids' => 'required|array|min:1',
+            'member_ids.*' => 'integer',
+            'kepala_id' => 'required|integer|in_array:member_ids.*',
+            'kepala_pengganti' => 'nullable|integer',
+            'address' => 'nullable|string|max:1000',
+            'region_id' => 'nullable|integer|exists:regions,id',
+            'catatan' => 'nullable|string|max:255',
+        ]);
+        $members = $family->members()->whereIn('id', $data['member_ids'])->get();
+        abort_if($members->count() !== count(array_unique($data['member_ids'])), 422, 'Ada jemaat yang bukan anggota KK ini.');
+        abort_if($members->count() >= $family->members()->count(), 422, 'Jangan pilih semua anggota; minimal satu orang tetap di KK lama.');
+
+        $hasil = $this->jalankan(fn () => $keluarga->pindah($members, null, [
+            'kepala_id' => (int) $data['kepala_id'],
+            'kepala_pengganti' => ! empty($data['kepala_pengganti']) ? [$family->id => (int) $data['kepala_pengganti']] : [],
+            'data_kk' => collect($data)->only(['address', 'region_id'])->all(),
+            'jenis' => 'pecah',
+            'catatan' => $data['catatan'] ?? null,
+        ]));
+
+        return response()->json(['ok' => true, 'family_id' => $hasil['family']->id, 'code' => $hasil['family']->code, 'catatan' => $hasil['catatan']]);
+    }
+
+    /** Gabung KK ini ke KK tujuan; KK ini dihapus. */
+    public function gabung(Request $request, Family $family, KeluargaService $keluarga)
+    {
+        $u = $request->user();
+        abort_unless($u->can('update', $family), 403, 'Anda tidak boleh mengubah KK ini.');
+        $data = $request->validate([
+            'tujuan_id' => 'required|integer',
+            'hubungan_kepala' => ['nullable', Rule::in(array_keys(collect(Opsi::HUBUNGAN)->except('kepala')->all()))],
+            'catatan' => 'nullable|string|max:255',
+        ]);
+        $tujuan = Family::visibleTo($u)->find($data['tujuan_id']);
+        abort_unless($tujuan && $u->can('update', $tujuan), 422, 'KK tujuan tidak ditemukan.');
+
+        $hasil = $this->jalankan(fn () => $keluarga->gabung($family, $tujuan, $data['hubungan_kepala'] ?? 'lainnya', $data['catatan'] ?? null));
+
+        return response()->json(['ok' => true, 'family_id' => $hasil['family']->id, 'code' => $hasil['family']->code, 'catatan' => $hasil['catatan']]);
+    }
+
+    /** Pesan InvalidArgumentException dari KeluargaService menjadi error 422. */
+    private function jalankan(\Closure $f): array
+    {
+        try {
+            return $f();
+        } catch (\InvalidArgumentException $e) {
+            abort(422, $e->getMessage());
+        }
     }
 }

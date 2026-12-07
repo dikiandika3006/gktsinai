@@ -97,6 +97,7 @@ class DuplicateFinder
             $simpan->save();
 
             DB::table('member_events')->where('member_id', $hapus->id)->update(['member_id' => $simpan->id]);
+            DB::table('family_changes')->where('member_id', $hapus->id)->update(['member_id' => $simpan->id]);
             DB::table('visits')->where('member_id', $hapus->id)->update(['member_id' => $simpan->id]);
             DB::table('guests')->where('converted_member_id', $hapus->id)->update(['converted_member_id' => $simpan->id]);
             DB::table('families')->where('head_member_id', $hapus->id)->update(['head_member_id' => $simpan->id]);

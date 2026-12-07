@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Families\Pages\ListFamilies;
+use App\Filament\Resources\Families\Pages\ViewFamily;
+use App\Filament\Resources\Members\RelationManagers\FamilyChangesRelationManager;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Members\Pages\ViewMember;
 use App\Models\Family;
@@ -116,5 +118,72 @@ class KeluargaTest extends TestCase
         Livewire::test(ListFamilies::class)
             ->filterTable('rapikan', 'kepala_ganda')
             ->assertOk();
+    }
+
+    public function test_pecah_kk_dari_halaman_kk_dan_tercatat_di_riwayat(): void
+    {
+        $menantu = Member::create(['name' => 'MENANTU UJI', 'gender' => 'P', 'family_id' => $this->kk->id, 'family_relation' => 'lainnya']);
+
+        Livewire::test(ViewFamily::class, ['record' => $this->kk->id])
+            ->callAction('pecah_kk', [
+                'anggota' => [$this->anak->id, $menantu->id], 'kepala_id' => $this->anak->id,
+                'address' => 'Jl. Pengantin', 'catatan' => 'Menikah',
+            ])
+            ->assertHasNoActionErrors();
+
+        $baru = $this->anak->refresh()->family;
+        $this->assertNotSame($this->kk->id, $baru->id);
+        $this->assertSame($this->anak->id, $baru->head_member_id);
+        $this->assertSame($baru->id, $menantu->refresh()->family_id);
+        $this->assertSame($this->ayah->id, $this->kk->refresh()->head_member_id);
+
+        $r = $this->anak->familyChanges()->first();
+        $this->assertSame('pecah', $r->type);
+        $this->assertSame($this->kk->code, $r->from_code);
+        $this->assertSame($baru->code, $r->to_code);
+        $this->assertSame('Menikah', $r->notes);
+
+        Livewire::test(ViewMember::class, ['record' => $this->anak->id])->assertOk();
+        Livewire::test(FamilyChangesRelationManager::class, ['ownerRecord' => $this->anak, 'pageClass' => ViewMember::class])
+            ->assertOk()->assertSee('Pecah KK')->assertSee($this->kk->code);
+    }
+
+    public function test_pecah_kk_tidak_boleh_semua_anggota(): void
+    {
+        Livewire::test(ViewFamily::class, ['record' => $this->kk->id])
+            ->callAction('pecah_kk', ['anggota' => [$this->ayah->id, $this->ibu->id, $this->anak->id], 'kepala_id' => $this->ayah->id])
+            ->assertHasActionErrors(['anggota']);
+    }
+
+    public function test_gabung_kk_memindah_anggota_visitasi_dan_menghapus_kk_asal(): void
+    {
+        $tujuan = Family::create(['address' => 'Jl. Anak 9']);
+        $kepalaTujuan = Member::create(['name' => 'ANAK SULUNG', 'family_id' => $tujuan->id, 'family_relation' => 'kepala']);
+        $tujuan->update(['head_member_id' => $kepalaTujuan->id]);
+        $visit = \App\Models\Visit::create(['family_id' => $this->kk->id, 'status' => 'rencana', 'type' => array_key_first(\App\Support\Opsi::JENIS_VISITASI), 'planned_date' => today()]);
+
+        Livewire::test(ViewFamily::class, ['record' => $this->kk->id])
+            ->callAction(TestAction::make('gabung_kk'), ['tujuan_id' => $tujuan->id, 'hubungan_kepala' => 'orang_tua'])
+            ->assertHasNoActionErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('families', ['id' => $this->kk->id]);
+        $this->assertSame($tujuan->id, $this->ayah->refresh()->family_id);
+        $this->assertSame('orang_tua', $this->ayah->family_relation);
+        $this->assertSame('istri', $this->ibu->refresh()->family_relation);
+        $this->assertSame($kepalaTujuan->id, $tujuan->refresh()->head_member_id);
+        $this->assertSame($tujuan->id, $visit->refresh()->family_id);
+        $this->assertSame(3, \App\Models\FamilyChange::where('type', 'gabung')->where('to_family_id', $tujuan->id)->count());
+    }
+
+    public function test_gabung_ke_kk_tanpa_kepala_menjadikan_kepala_asal_kepala(): void
+    {
+        $tujuan = Family::create(['address' => 'Jl. Kosong']);
+        Member::create(['name' => 'ANGGOTA LAIN', 'family_id' => $tujuan->id, 'family_relation' => 'lainnya']);
+
+        app(KeluargaService::class)->gabung($this->kk, $tujuan);
+
+        $this->assertSame($this->ayah->id, $tujuan->refresh()->head_member_id);
+        $this->assertSame('kepala', $this->ayah->refresh()->family_relation);
     }
 }

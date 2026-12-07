@@ -218,4 +218,41 @@ class JemaatApiTest extends TestCase
         // Petugas absensi (tanpa hak tambah jemaat) tidak bisa memakai centang ini.
         $this->postJson("/api/sesi/{$sesi}/tamu", ['name' => 'Tamu Lain', 'jadikan_jemaat' => true], $this->h('absensi'))->assertForbidden();
     }
+
+    public function test_pindah_pecah_gabung_kk_dan_riwayat(): void
+    {
+        $h = $this->h();
+        $id = fn (string $nama, array $extra = []) => $this->postJson('/api/jemaat', ['name' => $nama, 'gender' => 'L'] + $extra, $h)->assertCreated()->json('id');
+        $ayah = $id('AYAH API');
+        $kk = Member::find($ayah)->family_id;
+        $ibu = $id('IBU API', ['family_id' => $kk, 'family_relation' => 'istri']);
+        $anak = $id('ANAK API', ['family_id' => $kk, 'family_relation' => 'anak']);
+        $mantu = $id('MANTU API', ['family_id' => $kk, 'family_relation' => 'lainnya']);
+
+        // Pecah: tidak boleh semua anggota; kepala harus di antara yang dipilih.
+        $this->postJson("/api/kk/{$kk}/pecah", ['member_ids' => [$ayah, $ibu, $anak, $mantu], 'kepala_id' => $anak], $h)->assertStatus(422);
+        $this->postJson("/api/kk/{$kk}/pecah", ['member_ids' => [$anak], 'kepala_id' => $ibu], $h)->assertStatus(422);
+        $baru = $this->postJson("/api/kk/{$kk}/pecah", ['member_ids' => [$anak, $mantu], 'kepala_id' => $anak, 'address' => 'Jl. API', 'catatan' => 'Menikah'], $h)
+            ->assertOk()->json('family_id');
+        $this->assertSame($baru, Member::find($mantu)->family_id);
+        $this->assertSame($anak, Family::find($baru)->head_member_id);
+
+        // Pindah: ibu ke KK anak sebagai orang tua.
+        $this->postJson("/api/jemaat/{$ibu}/pindah-kk", ['family_id' => $baru, 'family_relation' => 'orang_tua'], $h)->assertOk();
+        $this->assertSame('orang_tua', Member::find($ibu)->family_relation);
+
+        // Gabung: KK ayah ke KK anak, KK ayah dihapus.
+        $this->postJson("/api/kk/{$kk}/gabung", ['tujuan_id' => $baru, 'hubungan_kepala' => 'orang_tua'], $h)->assertOk();
+        $this->assertNull(Family::find($kk));
+        $this->assertSame($baru, Member::find($ayah)->family_id);
+
+        $r = $this->getJson("/api/jemaat/{$anak}", $h)->assertOk()->json('riwayat_kk');
+        $this->assertSame('Pecah KK', $r[0]['jenis']);
+        $this->assertSame('Menikah', $r[0]['catatan']);
+        $this->assertSame('Pindah KK', $this->getJson("/api/jemaat/{$ibu}", $h)->json('riwayat_kk.0.jenis'));
+        $this->assertSame('Gabung KK', $this->getJson("/api/jemaat/{$ayah}", $h)->json('riwayat_kk.0.jenis'));
+
+        // Peran tanpa hak ubah ditolak.
+        $this->postJson("/api/kk/{$baru}/gabung", ['tujuan_id' => $baru], $this->h('absensi'))->assertForbidden();
+    }
 }

@@ -106,8 +106,11 @@ data class FamilyMember(val id: Int, val name: String, val age: Int?, val relati
 
 data class FamilyInfo(
     val id: Int, val code: String?, val address: String?, val region: String?, val headId: Int?,
-    val bisaUbah: Boolean, val members: List<FamilyMember>,
+    val bisaUbah: Boolean, val members: List<FamilyMember>, val regionId: String? = null,
 )
+
+/** Satu baris riwayat KK: pindah/pecah/gabung KK atau jadi kepala. */
+data class RiwayatKk(val date: String?, val jenis: String, val ringkasan: String, val catatan: String?, val oleh: String?)
 
 data class Kedatangan(val date: String, val ibadah: String?, val kebaktian: String?, val at: String?)
 
@@ -147,6 +150,7 @@ data class MemberDetail(
     val family: FamilyInfo?, val hadir: Int, val dari: Int, val terakhir: String?, val riwayat: List<Kedatangan>,
     /** null = tidak boleh mengubah data jemaat ini. */
     val edit: MemberEdit?,
+    val riwayatKk: List<RiwayatKk> = emptyList(),
 ) {
     companion object {
         fun from(o: JSONObject): MemberDetail {
@@ -163,11 +167,15 @@ data class MemberDetail(
                         it.optJSONArray("members").objects().map { m ->
                             FamilyMember(m.getInt("id"), m.optString("name"), if (m.isNull("age")) null else m.optInt("age"), m.str("relation"), m.optBoolean("is_head"))
                         },
+                        regionId = if (it.isNull("region_id")) null else it.optInt("region_id").toString(),
                     )
                 },
                 hadir = r?.optInt("hadir") ?: 0, dari = r?.optInt("dari") ?: 0, terakhir = r?.str("terakhir"),
                 riwayat = o.optJSONArray("riwayat").objects().map { Kedatangan(it.optString("date"), it.str("ibadah"), it.str("kebaktian"), it.str("at")) },
                 edit = o.optJSONObject("edit")?.let(MemberEdit::from),
+                riwayatKk = o.optJSONArray("riwayat_kk").objects().map {
+                    RiwayatKk(it.str("date"), it.optString("jenis"), it.optString("ringkasan"), it.str("catatan"), it.str("oleh"))
+                },
             )
         }
     }

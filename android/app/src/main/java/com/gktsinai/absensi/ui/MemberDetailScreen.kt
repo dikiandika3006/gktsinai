@@ -59,9 +59,20 @@ fun MemberDetailScreen(vm: AppViewModel, id: Int, snackbar: @Composable () -> Un
     var loading by remember(id) { mutableStateOf(true) }
     var calon by remember { mutableStateOf<FamilyMember?>(null) }
 
+    var aksiKk by remember(id) { mutableStateOf<AksiKk?>(null) }
+
     LaunchedEffect(id, vm.memberVersion) {
         d = vm.member(id)
         loading = false
+    }
+
+    val dk = d
+    val fk = dk?.family
+    aksiKk?.let { a ->
+        if (dk != null && fk != null) {
+            KkAksiScreen(vm, dk, fk, a, onClose = { aksiKk = null }, snackbar = snackbar)
+            return
+        }
     }
 
     Scaffold(
@@ -114,7 +125,18 @@ fun MemberDetailScreen(vm: AppViewModel, id: Int, snackbar: @Composable () -> Un
                     StatBox(m.terakhir?.let { tanggalPendek(it).substringAfter(", ") } ?: "-", "terakhir hadir", Modifier.weight(1.3f))
                 }
             }
-            m.family?.let { f -> item { KeluargaCard(vm, m, f) { calon = it } } }
+            m.family?.let { f -> item { KeluargaCard(vm, m, f, { aksiKk = it }) { calon = it } } }
+            if (m.riwayatKk.isNotEmpty()) {
+                item { SectionLabel("Riwayat KK", Modifier.padding(top = 4.dp)) }
+                items(m.riwayatKk) { r ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(r.ringkasan, style = MaterialTheme.typography.bodyLarge)
+                        Text(listOfNotNull(r.date?.let { tanggalPendek(it) }, r.catatan, r.oleh?.let { "oleh $it" }).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                    HorizontalDivider()
+                }
+            }
             item { SectionLabel("Riwayat kedatangan (${m.riwayat.size})", Modifier.padding(top = 4.dp)) }
             if (m.riwayat.isEmpty()) item { Text("Belum pernah tercatat hadir.", color = Muted) }
             items(m.riwayat) { r ->
@@ -174,8 +196,9 @@ private fun tebakHubungan(lama: FamilyMember?, baru: FamilyMember, opsi: List<Pa
     return if (lama == null) null else tebak.takeIf { it in keys } ?: keys.lastOrNull()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onJadikanKepala: (FamilyMember) -> Unit) {
+private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onAksi: (AksiKk) -> Unit, onJadikanKepala: (FamilyMember) -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             SectionLabel("Keluarga ${f.code.orEmpty()}")
@@ -204,6 +227,14 @@ private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onJad
                     if (f.bisaUbah && !a.isHead) {
                         TextButton(onClick = { onJadikanKepala(a) }) { Text("Jadikan kepala") }
                     }
+                }
+            }
+            if (f.bisaUbah && m.edit != null) {
+                HorizontalDivider()
+                FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(onClick = { onAksi(AksiKk.Pindah) }) { Text("Pindah KK") }
+                    if (f.members.size > 1) androidx.compose.material3.OutlinedButton(onClick = { onAksi(AksiKk.Pecah) }) { Text("Pecah KK") }
+                    androidx.compose.material3.OutlinedButton(onClick = { onAksi(AksiKk.Gabung) }) { Text("Gabung KK") }
                 }
             }
         }

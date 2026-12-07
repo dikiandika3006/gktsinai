@@ -510,6 +510,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Kirim aksi KK (pindah/pecah/gabung); tampilkan hasil + catatan server. */
+    private suspend fun aksiKk(path: String, body: JSONObject, pesan: (JSONObject) -> String): Boolean {
+        busy = true
+        return try {
+            fetch {
+                val o = api.post(path, body)
+                val catatan = o.optJSONArray("catatan")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+                say((listOf(pesan(o)) + catatan).joinToString("\n"))
+                memberVersion++
+                true
+            } ?: false
+        } finally {
+            busy = false
+        }
+    }
+
+    /** Pindah jemaat ke KK lain (familyId) atau KK baru (familyId null, dia jadi kepala). */
+    suspend fun pindahKk(
+        memberId: Int, familyId: Int?, relation: String?, jadiKepala: Boolean, kepalaPengganti: Int?,
+        address: String?, regionId: String?, catatan: String,
+    ): Boolean {
+        val b = JSONObject().put("jadi_kepala", jadiKepala)
+        familyId?.let { b.put("family_id", it) }
+        relation?.let { b.put("family_relation", it) }
+        kepalaPengganti?.let { b.put("kepala_pengganti", it) }
+        address?.trim()?.takeIf { it.isNotEmpty() }?.let { b.put("address", it) }
+        regionId?.let { b.put("region_id", it.toInt()) }
+        catatan.trim().takeIf { it.isNotEmpty() }?.let { b.put("catatan", it) }
+        return aksiKk("jemaat/$memberId/pindah-kk", b) { "Pindah ke ${it.optString("code")}." }
+    }
+
+    /** Pecah KK: anggota terpilih membentuk KK baru dengan kepalaId sebagai kepala. */
+    suspend fun pecahKk(
+        familyId: Int, memberIds: List<Int>, kepalaId: Int, kepalaPengganti: Int?,
+        address: String?, regionId: String?, catatan: String,
+    ): Boolean {
+        val b = JSONObject().put("member_ids", JSONArray(memberIds)).put("kepala_id", kepalaId)
+        kepalaPengganti?.let { b.put("kepala_pengganti", it) }
+        address?.trim()?.takeIf { it.isNotEmpty() }?.let { b.put("address", it) }
+        regionId?.let { b.put("region_id", it.toInt()) }
+        catatan.trim().takeIf { it.isNotEmpty() }?.let { b.put("catatan", it) }
+        return aksiKk("kk/$familyId/pecah", b) { "KK baru dibuat: ${it.optString("code")}." }
+    }
+
+    /** Gabung KK familyId ke tujuanId; KK asal dihapus. */
+    suspend fun gabungKk(familyId: Int, tujuanId: Int, hubunganKepala: String?, catatan: String): Boolean {
+        val b = JSONObject().put("tujuan_id", tujuanId)
+        hubunganKepala?.let { b.put("hubungan_kepala", it) }
+        catatan.trim().takeIf { it.isNotEmpty() }?.let { b.put("catatan", it) }
+        return aksiKk("kk/$familyId/gabung", b) { "Digabung ke ${it.optString("code")}." }
+    }
+
     // ---------------- Sinkronisasi ----------------
 
     private suspend fun loadFull() {

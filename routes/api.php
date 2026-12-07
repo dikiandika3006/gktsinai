@@ -40,4 +40,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/perhatian', [JemaatApiController::class, 'perhatian']);
     Route::get('/ulang-tahun', [JemaatApiController::class, 'ulangTahun']);
     Route::post('/kk/{family}/kepala', [JemaatApiController::class, 'setHead']);
+    Route::post('/kk/{family}/pecah', [JemaatApiController::class, 'pecah'])->middleware('throttle:30,1');
+    Route::post('/kk/{family}/gabung', [JemaatApiController::class, 'gabung'])->middleware('throttle:30,1');
+    Route::post('/jemaat/{member}/pindah-kk', [JemaatApiController::class, 'pindah'])->middleware('throttle:30,1');
 });

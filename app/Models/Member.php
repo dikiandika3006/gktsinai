@@ -74,6 +74,12 @@ class Member extends Model
         return $this->hasMany(MemberEvent::class)->orderBy('date');
     }
 
+    /** Riwayat KK: pindah, pecah, gabung, jadi kepala (terbaru dulu). */
+    public function familyChanges(): HasMany
+    {
+        return $this->hasMany(FamilyChange::class)->latest()->latest('id');
+    }
+
     public function commissions(): BelongsToMany
     {
         return $this->belongsToMany(Commission::class, 'commission_members')
