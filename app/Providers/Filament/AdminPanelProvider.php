@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Http\Middleware\HanyaAbsensi;
+use Filament\Actions\Action;
 use Filament\FontProviders\GoogleFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -35,6 +36,9 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login(Login::class)
             ->profile()
+            ->userMenuItems([
+                'profile' => fn (Action $action) => $action->label('Profil & ganti password')->icon(Heroicon::OutlinedKey),
+            ])
             // Setelah simpan form tambah/ubah, kembali ke daftar (bukan tetap di form).
             ->resourceCreatePageRedirect('index')
             ->resourceEditPageRedirect('index')
