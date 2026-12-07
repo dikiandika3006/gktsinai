@@ -66,6 +66,7 @@ class ViewDataUpdate extends ViewRecord
             DataUpdateResource::salinLink(),
             Action::make('kk')->label('Buka KK')->icon(Heroicon::OutlinedHome)->color('gray')
                 ->url(fn () => FamilyResource::getUrl('view', ['record' => $this->record->family_id])),
+            DataUpdateResource::hapus(),
         ];
     }
 
