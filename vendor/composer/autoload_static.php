@@ -785,6 +785,7 @@ class ComposerStaticInit59df785bef77bca5cf62664d0301f1e1
         'AnourValar\\EloquentSerialize\\Grammars\\QueryBuilderGrammar' => __DIR__ . '/..' . '/anourvalar/eloquent-serialize/src/Grammars/QueryBuilderGrammar.php',
         'AnourValar\\EloquentSerialize\\Package' => __DIR__ . '/..' . '/anourvalar/eloquent-serialize/src/Package.php',
         'AnourValar\\EloquentSerialize\\Service' => __DIR__ . '/..' . '/anourvalar/eloquent-serialize/src/Service.php',
+        'App\\Console\\Commands\\KeuanganCocokkanUser' => __DIR__ . '/../..' . '/app/Console/Commands/KeuanganCocokkanUser.php',
         'App\\Exports\\ArrayExport' => __DIR__ . '/../..' . '/app/Exports/ArrayExport.php',
         'App\\Exports\\MembersExport' => __DIR__ . '/../..' . '/app/Exports/MembersExport.php',
         'App\\Filament\\Actions\\KeluargaActions' => __DIR__ . '/../..' . '/app/Filament/Actions/KeluargaActions.php',

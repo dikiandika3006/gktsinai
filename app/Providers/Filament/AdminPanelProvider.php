@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
 use App\Http\Middleware\HanyaAbsensi;
+use Filament\FontProviders\GoogleFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -47,7 +48,7 @@ class AdminPanelProvider extends PanelProvider
                 'warning' => Color::Amber,
                 'info' => Color::Sky,
             ])
-            ->font('Plus Jakarta Sans', provider: \Filament\FontProviders\GoogleFontProvider::class)
+            ->font('Plus Jakarta Sans', provider: GoogleFontProvider::class)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.leaflet-assets'))
             ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn () => view('filament.menu-search'))
@@ -64,6 +65,11 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Pengaturan')->collapsed(),
             ])
             ->navigationItems([
+                NavigationItem::make('Keuangan')
+                    ->url(fn () => config('sij.keuangan_url'), shouldOpenInNewTab: true)
+                    ->icon(Heroicon::OutlinedBanknotes)
+                    ->sort(-5)
+                    ->visible(fn () => (bool) auth()->user()?->aksesKeuangan()),
                 NavigationItem::make('Absensi (HP petugas)')
                     ->url(fn () => route('absen.index'), shouldOpenInNewTab: true)
                     ->icon(Heroicon::OutlinedDevicePhoneMobile)

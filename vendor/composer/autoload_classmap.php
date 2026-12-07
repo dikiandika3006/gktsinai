@@ -13,6 +13,7 @@ return array(
     'AnourValar\\EloquentSerialize\\Grammars\\QueryBuilderGrammar' => $vendorDir . '/anourvalar/eloquent-serialize/src/Grammars/QueryBuilderGrammar.php',
     'AnourValar\\EloquentSerialize\\Package' => $vendorDir . '/anourvalar/eloquent-serialize/src/Package.php',
     'AnourValar\\EloquentSerialize\\Service' => $vendorDir . '/anourvalar/eloquent-serialize/src/Service.php',
+    'App\\Console\\Commands\\KeuanganCocokkanUser' => $baseDir . '/app/Console/Commands/KeuanganCocokkanUser.php',
     'App\\Exports\\ArrayExport' => $baseDir . '/app/Exports/ArrayExport.php',
     'App\\Exports\\MembersExport' => $baseDir . '/app/Exports/MembersExport.php',
     'App\\Filament\\Actions\\KeluargaActions' => $baseDir . '/app/Filament/Actions/KeluargaActions.php',

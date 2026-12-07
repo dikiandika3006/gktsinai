@@ -13,6 +13,9 @@ return [
     'geocode_suffix' => env('SIJ_GEOCODE_SUFFIX', 'Kota Batu, Jawa Timur, Indonesia'),
     'geocode_on_save' => env('SIJ_GEOCODE_ON_SAVE', true),
 
+    // Alamat aplikasi Keuangan (ikon pintasan). Sementara masih gkt.cattleyaapp.com; setelah digabung menjadi /keuangan.
+    'keuangan_url' => env('SIJ_KEUANGAN_URL', 'https://gkt.cattleyaapp.com'),
+
     // Titik tengah peta (Kota Batu).
     'map_center' => [-7.8710, 112.5260],
 
