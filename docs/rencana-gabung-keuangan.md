@@ -1,6 +1,6 @@
 # Rencana Penggabungan Aplikasi Keuangan (gkt) ke gktsinai
 
-Status: **berjalan**. Tahap 0: sisi GitHub selesai, aktivasi hPanel belum. Tahap 1: selesai 7 Des 2026 (akun bendahara dibuat di produksi). Tahap 2, 3, dan alat Tahap 4: selesai di lokal 7 Des 2026 (belum di-push), menunggu uji user. Berikutnya: uji lokal oleh user, push, lalu hari pindah.
+Status: **sudah pindah (7 Des 2026)**. Data gkt diimpor & dibandingkan (semua tabel & saldo sama), ikon Keuangan → /keuangan (SIJ_KEUANGAN_URL), gkt.cattleyaapp.com dialihkan 302 ke /keuangan (.htaccess public_html/gkt; batalkan dengan .htaccess.bak-20261207050339). Backup sebelum pindah: folder backup/ lokal. Sisa: aktivasi hPanel (Tahap 0), Tahap 5.
 
 ## 1. Tujuan
 
