@@ -72,9 +72,35 @@
     color: var(--grp);
 }
 
+/* Menu lebih rapat */
+.fi-sidebar-nav {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    row-gap: .75rem;
+}
+
+.fi-sidebar-nav-groups {
+    row-gap: .9rem;
+}
+
+.fi-sidebar-group,
+.fi-sidebar-group-items {
+    row-gap: 1px;
+}
+
+.fi-sidebar-group-btn {
+    padding: .15rem .5rem;
+}
+
 .fi-sidebar-item-btn {
-    border-radius: .65rem;
+    border-radius: .55rem;
     transition: background-color .15s;
+    padding: .3rem .5rem;
+    column-gap: .6rem;
+}
+
+.fi-sidebar-item-label {
+    font-size: .85rem;
 }
 
 .fi-sidebar-item-btn:hover {
@@ -85,9 +111,9 @@
     color: var(--grp) !important;
     background: color-mix(in oklab, var(--grp) 13%, transparent);
     border-radius: .5rem;
-    padding: .3rem;
-    width: 1.9rem !important;
-    height: 1.9rem !important;
+    padding: .25rem;
+    width: 1.55rem !important;
+    height: 1.55rem !important;
     box-sizing: border-box;
 }
 

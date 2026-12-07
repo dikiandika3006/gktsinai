@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* SPA Keuangan punya Tailwind sendiri (keuangan-ui), jangan ikut dipindai. */
+@source not '../../keuangan-ui';
+@source not '../../public/keuangan-app';
+
 @source '../views/absen/**/*.blade.php';
 @source '../views/checkin/**/*.blade.php';
 @source '../views/tamu/**/*.blade.php';

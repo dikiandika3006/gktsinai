@@ -40,3 +40,6 @@ Thumbs.db
 /android/keystore/
 /android/keystore.properties
 *.jks
+
+# Backup database & lampiran (data pribadi/keuangan, jangan di-commit)
+/backup
