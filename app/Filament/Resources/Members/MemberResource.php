@@ -43,6 +43,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -132,7 +133,7 @@ class MemberResource extends Resource
                 Toggle::make('confirmed_at_gkt')->label('Sidi di GKT'),
                 Textarea::make('notes')->label('Catatan')->columnSpanFull()->rows(2),
             ]),
-            Section::make('Data asli Excel (lama)')->columns(3)->collapsed()->schema([
+            Section::make('Data asli Excel (lama)')->columns(3)->collapsed()->hidden()->schema([ // disembunyikan; datanya tetap tersimpan
                 TextInput::make('legacy_status')->label('Kategori / Status Jemaat'),
                 TextInput::make('legacy_region')->label('Wilayah'),
                 TextInput::make('legacy_family_code')->label('ID KK'),
@@ -182,7 +183,7 @@ class MemberResource extends Resource
             Section::make('Anggota keluarga')->collapsible()->schema([
                 ViewEntry::make('keluarga')->hiddenLabel()->view('filament.keluarga.entry'),
             ]),
-            Section::make('Data asli Excel (lama)')->columns(4)->collapsed()->schema([
+            Section::make('Data asli Excel (lama)')->columns(4)->collapsed()->hidden()->schema([ // disembunyikan; datanya tetap tersimpan
                 TextEntry::make('legacy_status')->label('Kategori / Status Jemaat'),
                 TextEntry::make('legacy_region')->label('Wilayah'),
                 TextEntry::make('legacy_family_code')->label('ID KK'),
@@ -197,7 +198,24 @@ class MemberResource extends Resource
         $kontak = $user?->lihatKontak();
 
         return $table
-            ->defaultSort('code')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['family.head:id,name,gender', 'family.region:id,name']))
+            // Bawaan: per keluarga (seperti di Android), kepala keluarga di atas. Bisa diganti "per orang" dari tombol kelompok.
+            ->groups([
+                Group::make('family_id')->label('Keluarga')
+                    ->getTitleFromRecordUsing(fn (Member $r) => $r->family
+                        ? $r->family->code.' · '.($r->family->head?->name ?? 'tanpa kepala keluarga')
+                        : 'Belum masuk KK')
+                    ->getDescriptionFromRecordUsing(fn (Member $r) => $r->family?->region?->name)
+                    // Urut nama kepala keluarga, sama seperti daftar KK di aplikasi Android.
+                    ->orderQueryUsing(fn (Builder $query, string $direction) => $query->orderByRaw(
+                        '(SELECT h.name FROM families f JOIN members h ON h.id = f.head_member_id WHERE f.id = members.family_id) '
+                        .($direction === 'desc' ? 'DESC' : 'ASC').', members.family_id'
+                    ))
+                    ->collapsible(),
+            ])
+            ->defaultGroup('family_id')
+            ->groupingSettingsInDropdownOnDesktop()
+            ->defaultSort(fn (Builder $query) => $query->kepalaDulu())
             ->columns([
                 TextColumn::make('code')->label('Kode')->sortable()->searchable(),
                 TextColumn::make('name')->label('Nama')->sortable()->searchable(['name', 'alias'])
