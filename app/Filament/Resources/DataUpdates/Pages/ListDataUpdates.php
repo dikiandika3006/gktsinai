@@ -5,7 +5,18 @@ namespace App\Filament\Resources\DataUpdates\Pages;
 use App\Filament\Resources\DataUpdates\DataUpdateResource;
 use App\Models\DataUpdate;
 use App\Models\Family;
+use App\Models\Member;
 use App\Models\Region;
+use App\Services\DuplicateFinder;
+use App\Support\Opsi;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use App\Services\PemutakhiranService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -22,6 +33,60 @@ class ListDataUpdates extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('jemaat_baru')->label('Jemaat baru')->icon(Heroicon::OutlinedUserPlus)->color('success')
+                ->visible(fn () => auth()->user()->kelolaJemaat())
+                ->modalHeading('Link update data untuk jemaat baru')
+                ->modalDescription('Isi nama kepala keluarga dulu. Sistem mengecek apakah sudah tercatat. Bila belum, KK baru dibuat (status simpatisan) dan keluarga melengkapi sisanya lewat link.')
+                ->modalSubmitActionLabel('Buat link')
+                ->schema([
+                    TextInput::make('name')->label('Nama kepala keluarga')->required()->maxLength(255)
+                        ->live(onBlur: true),
+                    Placeholder::make('cek')->label('Cek data jemaat')
+                        ->visible(fn (Get $get) => filled($get('name')))
+                        ->content(function (Get $get) {
+                            $mirip = self::mirip((string) $get('name'));
+                            if ($mirip->isEmpty()) {
+                                return new HtmlString('<span style="color:#16a34a">✓ Nama ini belum ada di data jemaat.</span>');
+                            }
+
+                            return new HtmlString('<span style="color:#d97706">⚠ Mungkin sudah tercatat:</span><ul style="margin-top:4px">'
+                                .$mirip->map(fn (Member $m) => '<li>• '.e($m->name).' — '.e($m->family?->code ?? 'tanpa KK')
+                                    .($m->birth_date ? ', lahir '.$m->birth_date->format('d/m/Y') : '').'</li>')->implode('')
+                                .'</ul><small>Bila orangnya sama, pilih KK-nya di bawah supaya tidak dobel.</small>');
+                        }),
+                    Select::make('family_id')->label('Kirim link ke KK yang sudah ada')
+                        ->placeholder('Tidak — buat KK baru')
+                        ->visible(fn (Get $get) => self::mirip((string) $get('name'))->whereNotNull('family_id')->isNotEmpty())
+                        ->options(fn (Get $get) => self::mirip((string) $get('name'))->whereNotNull('family_id')
+                            ->mapWithKeys(fn (Member $m) => [$m->family_id => $m->family->code.' — '.($m->family->head?->name ?? $m->name)])->all())
+                        ->live(),
+                    Grid::make(3)->hidden(fn (Get $get) => filled($get('family_id')))->schema([
+                        Select::make('gender')->label('Kelamin')->options(Opsi::KELAMIN),
+                        TextInput::make('phone')->label('No. HP / WA')->tel()->maxLength(20),
+                        Select::make('region_id')->label('Wilayah')->options(fn () => Region::orderBy('name')->pluck('name', 'id')),
+                    ]),
+                ])
+                ->action(function (array $data) {
+                    $svc = app(PemutakhiranService::class);
+                    if ($id = $data['family_id'] ?? null) {
+                        $u = $svc->linkUntuk(Family::findOrFail($id));
+                    } else {
+                        $u = DB::transaction(function () use ($data, $svc) {
+                            $f = Family::create(['phone' => $data['phone'] ?? null, 'region_id' => $data['region_id'] ?? null]);
+                            $m = Member::create([
+                                'name' => trim($data['name']), 'gender' => $data['gender'] ?? null, 'phone' => $data['phone'] ?? null,
+                                'family_id' => $f->id, 'family_relation' => 'kepala',
+                                'membership_status' => 'simpatisan', 'activity_status' => 'aktif', 'joined_at' => today(),
+                                'notes' => 'Didaftarkan sebagai jemaat baru dari menu Pemutakhiran Data '.now()->format('d/m/Y').'.',
+                            ]);
+                            $f->update(['head_member_id' => $m->id]);
+
+                            return $svc->linkUntuk($f);
+                        });
+                    }
+                    Notification::make()->success()->title('Link siap — kirim lewat WA atau salin link')->send();
+                    $this->redirect(DataUpdateResource::getUrl('view', ['record' => $u]));
+                }),
             Action::make('buat_massal')->label('Buat link untuk banyak KK')->icon(Heroicon::OutlinedPlus)
                 ->visible(fn () => auth()->user()->kelolaJemaat())
                 ->modalDescription('Link dibuat untuk setiap KK yang belum punya link aktif. Setelah itu kirim satu per satu dengan tombol "Kirim WA".')
@@ -42,6 +107,25 @@ class ListDataUpdates extends ListRecords
                     Notification::make()->success()->title("{$n} link baru dibuat")->send();
                 }),
         ];
+    }
+
+    /** Jemaat yang namanya mirip (cek sebelum membuat KK baru). */
+    public static function mirip(string $nama): Collection
+    {
+        $norm = DuplicateFinder::normalize($nama);
+        $kata = collect(explode(' ', $norm))->filter(fn ($k) => strlen($k) >= 3);
+        if ($kata->isEmpty()) {
+            return collect();
+        }
+
+        return Member::query()->with('family.head')
+            ->where(fn ($q) => $kata->each(fn ($k) => $q->orWhere('name', 'like', "%{$k}%")))
+            ->limit(300)->get()
+            ->filter(function (Member $m) use ($norm) {
+                $n = DuplicateFinder::normalize($m->name);
+
+                return DuplicateFinder::similar($n, $norm) || str_contains($n, $norm) || str_contains($norm, $n);
+            })->take(8)->values();
     }
 
     /** Dipanggil saat tombol "Kirim WA" diklik (WA terbuka di tab baru). */

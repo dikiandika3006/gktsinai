@@ -152,6 +152,23 @@ class PemutakhiranTest extends TestCase
         Livewire::test(ListDataUpdates::class)->callAction('buat_massal', [])->assertHasNoActionErrors();
         $this->assertSame(1, DataUpdate::where('family_id', $this->kk->id)->count(), 'Tidak dobel');
 
+        // Jemaat baru: nama mirip terdeteksi; bila memilih KK lama, tidak membuat KK baru.
+        $this->assertContains($this->ayah->id, ListDataUpdates::mirip('Ayah P.M.T')->pluck('id')->all());
+        $this->assertEmpty(ListDataUpdates::mirip('Yohanes Pendatang'));
+        Livewire::test(ListDataUpdates::class)->callAction('jemaat_baru', ['name' => 'Ayah PMT', 'family_id' => $this->kk->id])->assertHasNoActionErrors();
+        $this->assertSame(1, DataUpdate::where('family_id', $this->kk->id)->count());
+
+        $jmlKk = Family::count();
+        Livewire::test(ListDataUpdates::class)
+            ->callAction('jemaat_baru', ['name' => 'Yohanes Pendatang', 'gender' => 'L', 'phone' => '0812 1111 2222'])
+            ->assertHasNoActionErrors()->assertRedirect();
+        $baru = Member::where('name', 'Yohanes Pendatang')->sole();
+        $this->assertSame(['kepala', 'simpatisan', '+6281211112222'], [$baru->family_relation, $baru->membership_status, $baru->phone]);
+        $this->assertSame($jmlKk + 1, Family::count());
+        $u = DataUpdate::where('family_id', $baru->family_id)->sole();
+        $this->assertStringContainsString('wa.me/6281211112222', app(PemutakhiranService::class)->waUrl($u));
+        $this->get("/perbarui/{$u->token}")->assertOk()->assertSee('Yohanes Pendatang');
+
         $penyambut = User::create(['name' => 'Penyambut', 'username' => 'penyambut-uji', 'email' => 'p@uji.test', 'password' => 'rahasia123', 'is_active' => true]);
         $penyambut->assignRole('penyambut');
         $this->actingAs($penyambut);
