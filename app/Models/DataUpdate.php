@@ -26,6 +26,7 @@ class DataUpdate extends Model
     {
         return [
             'payload' => 'array',
+            'perubahan' => 'array',
             'expires_at' => 'datetime',
             'sent_at' => 'datetime',
             'submitted_at' => 'datetime',

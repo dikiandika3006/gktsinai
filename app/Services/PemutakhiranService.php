@@ -206,7 +206,10 @@ class PemutakhiranService
         $f = $u->family;
         $tgl = now()->format('d/m/Y');
 
-        DB::transaction(function () use ($u, $p, $f, $oleh, $catatan, $tgl) {
+        // Simpan daftar perubahan (lama → baru) sebelum diterapkan, sebagai riwayat.
+        $riwayat = $this->perubahan($u);
+
+        DB::transaction(function () use ($u, $p, $f, $oleh, $catatan, $tgl, $riwayat) {
             $kk = collect(['address', 'phone'])
                 ->mapWithKeys(fn ($k) => [$k => $this->bersih($k, $p['kk'][$k] ?? null)])
                 ->filter(fn ($v, $k) => $v !== null && $v !== $this->bersih($k, $f->{$k}))->all();
@@ -269,7 +272,7 @@ class PemutakhiranService
                 $this->terapkanSakramen($m->load('events'), $isi);
             }
 
-            $u->update(['status' => 'disetujui', 'reviewed_by' => $oleh->id, 'reviewed_at' => now(), 'review_note' => $catatan]);
+            $u->update(['status' => 'disetujui', 'perubahan' => $riwayat, 'reviewed_by' => $oleh->id, 'reviewed_at' => now(), 'review_note' => $catatan]);
         });
     }
 
