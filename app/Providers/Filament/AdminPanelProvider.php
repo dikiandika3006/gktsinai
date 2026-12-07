@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Pages\Auth\GantiPassword;
 use App\Filament\Pages\Auth\Login;
 use App\Http\Middleware\HanyaAbsensi;
 use Filament\Actions\Action;
@@ -35,9 +37,12 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(Login::class)
-            ->profile()
+            ->profile(EditProfile::class)
             ->userMenuItems([
-                'profile' => fn (Action $action) => $action->label('Profil & ganti password')->icon(Heroicon::OutlinedKey),
+                Action::make('ganti-password')
+                    ->label('Ganti password')
+                    ->icon(Heroicon::OutlinedKey)
+                    ->url(fn () => GantiPassword::getUrl()),
             ])
             // Setelah simpan form tambah/ubah, kembali ke daftar (bukan tetap di form).
             ->resourceCreatePageRedirect('index')
@@ -85,6 +90,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Dashboard::class,
+                GantiPassword::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([])

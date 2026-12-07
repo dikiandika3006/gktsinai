@@ -19,6 +19,8 @@ return array(
     'App\\Exports\\ArrayExport' => $baseDir . '/app/Exports/ArrayExport.php',
     'App\\Exports\\MembersExport' => $baseDir . '/app/Exports/MembersExport.php',
     'App\\Filament\\Actions\\KeluargaActions' => $baseDir . '/app/Filament/Actions/KeluargaActions.php',
+    'App\\Filament\\Pages\\Auth\\EditProfile' => $baseDir . '/app/Filament/Pages/Auth/EditProfile.php',
+    'App\\Filament\\Pages\\Auth\\GantiPassword' => $baseDir . '/app/Filament/Pages/Auth/GantiPassword.php',
     'App\\Filament\\Pages\\Auth\\Login' => $baseDir . '/app/Filament/Pages/Auth/Login.php',
     'App\\Filament\\Pages\\BebanPelayanan' => $baseDir . '/app/Filament/Pages/BebanPelayanan.php',
     'App\\Filament\\Pages\\DaftarPerhatian' => $baseDir . '/app/Filament/Pages/DaftarPerhatian.php',

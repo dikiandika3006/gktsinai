@@ -791,6 +791,8 @@ class ComposerStaticInit59df785bef77bca5cf62664d0301f1e1
         'App\\Exports\\ArrayExport' => __DIR__ . '/../..' . '/app/Exports/ArrayExport.php',
         'App\\Exports\\MembersExport' => __DIR__ . '/../..' . '/app/Exports/MembersExport.php',
         'App\\Filament\\Actions\\KeluargaActions' => __DIR__ . '/../..' . '/app/Filament/Actions/KeluargaActions.php',
+        'App\\Filament\\Pages\\Auth\\EditProfile' => __DIR__ . '/../..' . '/app/Filament/Pages/Auth/EditProfile.php',
+        'App\\Filament\\Pages\\Auth\\GantiPassword' => __DIR__ . '/../..' . '/app/Filament/Pages/Auth/GantiPassword.php',
         'App\\Filament\\Pages\\Auth\\Login' => __DIR__ . '/../..' . '/app/Filament/Pages/Auth/Login.php',
         'App\\Filament\\Pages\\BebanPelayanan' => __DIR__ . '/../..' . '/app/Filament/Pages/BebanPelayanan.php',
         'App\\Filament\\Pages\\DaftarPerhatian' => __DIR__ . '/../..' . '/app/Filament/Pages/DaftarPerhatian.php',
