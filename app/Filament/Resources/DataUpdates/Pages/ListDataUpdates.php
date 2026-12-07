@@ -36,13 +36,24 @@ class ListDataUpdates extends ListRecords
             Action::make('jemaat_baru')->label('Jemaat baru')->icon(Heroicon::OutlinedUserPlus)->color('success')
                 ->visible(fn () => auth()->user()->kelolaJemaat())
                 ->modalHeading('Link update data untuk jemaat baru')
-                ->modalDescription('Isi nama kepala keluarga dulu. Sistem mengecek apakah sudah tercatat. Bila belum, KK baru dibuat (status simpatisan) dan keluarga melengkapi sisanya lewat link.')
+                ->modalDescription('Cari dulu apakah keluarganya sudah tercatat. Bila belum, isi nama kepala keluarga: KK baru dibuat (status simpatisan) dan keluarga melengkapi sisanya lewat link.')
                 ->modalSubmitActionLabel('Buat link')
                 ->schema([
-                    TextInput::make('name')->label('Nama kepala keluarga')->required()->maxLength(255)
+                    Select::make('family_id')->label('1. Cari kepala keluarga / KK yang sudah tercatat')
+                        ->placeholder('Ketik nama atau ID KK…')
+                        ->helperText('Kosongkan bila belum tercatat, lalu isi nama di bawah.')
+                        ->searchable()
+                        ->getSearchResultsUsing(fn (string $search) => self::cariKk($search))
+                        ->getOptionLabelUsing(fn ($value) => ($f = Family::with('head')->find($value)) ? $f->code.' — '.($f->head?->name ?? '-') : null)
+                        ->options(fn (Get $get) => self::mirip((string) $get('name'))->whereNotNull('family_id')
+                            ->mapWithKeys(fn (Member $m) => [$m->family_id => $m->family->code.' — '.($m->family->head?->name ?? $m->name)])->all())
+                        ->live(),
+                    TextInput::make('name')->label('2. Nama kepala keluarga (jemaat baru)')->maxLength(255)
+                        ->required(fn (Get $get) => blank($get('family_id')))
+                        ->hidden(fn (Get $get) => filled($get('family_id')))
                         ->live(onBlur: true),
                     Placeholder::make('cek')->label('Cek data jemaat')
-                        ->visible(fn (Get $get) => filled($get('name')))
+                        ->visible(fn (Get $get) => filled($get('name')) && blank($get('family_id')))
                         ->content(function (Get $get) {
                             $mirip = self::mirip((string) $get('name'));
                             if ($mirip->isEmpty()) {
@@ -52,14 +63,8 @@ class ListDataUpdates extends ListRecords
                             return new HtmlString('<span style="color:#d97706">⚠ Mungkin sudah tercatat:</span><ul style="margin-top:4px">'
                                 .$mirip->map(fn (Member $m) => '<li>• '.e($m->name).' — '.e($m->family?->code ?? 'tanpa KK')
                                     .($m->birth_date ? ', lahir '.$m->birth_date->format('d/m/Y') : '').'</li>')->implode('')
-                                .'</ul><small>Bila orangnya sama, pilih KK-nya di bawah supaya tidak dobel.</small>');
+                                .'</ul><small>Bila orangnya sama, pilih KK-nya di kolom pencarian atas supaya tidak dobel.</small>');
                         }),
-                    Select::make('family_id')->label('Kirim link ke KK yang sudah ada')
-                        ->placeholder('Tidak — buat KK baru')
-                        ->visible(fn (Get $get) => self::mirip((string) $get('name'))->whereNotNull('family_id')->isNotEmpty())
-                        ->options(fn (Get $get) => self::mirip((string) $get('name'))->whereNotNull('family_id')
-                            ->mapWithKeys(fn (Member $m) => [$m->family_id => $m->family->code.' — '.($m->family->head?->name ?? $m->name)])->all())
-                        ->live(),
                     Grid::make(3)->hidden(fn (Get $get) => filled($get('family_id')))->schema([
                         Select::make('gender')->label('Kelamin')->options(Opsi::KELAMIN),
                         TextInput::make('phone')->label('No. HP / WA')->tel()->maxLength(20),
@@ -107,6 +112,26 @@ class ListDataUpdates extends ListRecords
                     Notification::make()->success()->title("{$n} link baru dibuat")->send();
                 }),
         ];
+    }
+
+    /** Pencarian KK menurut ID KK atau nama/alias anggota (untuk kolom "Cari kepala keluarga"). */
+    public static function cariKk(string $search): array
+    {
+        $s = trim($search);
+        if (mb_strlen($s) < 2) {
+            return [];
+        }
+
+        return Family::query()->visibleTo(auth()->user())->with('head')
+            ->where(fn ($q) => $q->where('code', 'like', "%{$s}%")
+                ->orWhereHas('members', fn ($m) => $m->where('name', 'like', "%{$s}%")->orWhere('alias', 'like', "%{$s}%")))
+            ->orderBy('code')->limit(30)->get()
+            ->mapWithKeys(function (Family $f) use ($s) {
+                // Bila yang cocok anggota (bukan kepala), tampilkan namanya supaya jelas.
+                $anggota = $f->members()->where('name', 'like', "%{$s}%")->whereKeyNot($f->head_member_id)->value('name');
+
+                return [$f->id => $f->code.' — '.($f->head?->name ?? '-').($anggota ? " (anggota: {$anggota})" : '')];
+            })->all();
     }
 
     /** Jemaat yang namanya mirip (cek sebelum membuat KK baru). */

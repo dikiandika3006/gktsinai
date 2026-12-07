@@ -9,7 +9,10 @@ use App\Models\Family;
 use App\Services\PemutakhiranService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Forms\Components\Checkbox;
+use Illuminate\Support\Facades\DB;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -86,8 +89,47 @@ class DataUpdateResource extends Resource
                 ViewAction::make()->label(fn (DataUpdate $r) => $r->status === 'masuk' ? 'Periksa' : 'Lihat'),
                 self::kirimWa(),
                 self::salinLink(),
+                self::hapus(),
             ])
             ->toolbarActions([DeleteBulkAction::make()]);
+    }
+
+    /** KK yang dibuat lewat tombol "Jemaat baru" dan belum berisi data lain (boleh ikut dihapus bila salah ketik). */
+    public static function kkJemaatBaru(DataUpdate $u): ?Family
+    {
+        $f = $u->family;
+        if (! $f || $u->status === 'disetujui' || $f->members()->count() > 1) {
+            return null;
+        }
+        $m = $f->members()->first();
+
+        return $m && str_contains((string) $m->notes, 'jemaat baru dari menu Pemutakhiran') ? $f : null;
+    }
+
+    /** Hapus link (mis. salah ketik). Untuk KK dari "Jemaat baru", KK & jemaatnya bisa ikut dihapus. */
+    public static function hapus(): DeleteAction
+    {
+        return DeleteAction::make()->label('Hapus')
+            ->modalHeading('Hapus link pemutakhiran?')
+            ->modalDescription(fn (DataUpdate $record) => 'Link untuk '.$record->family->code.' ('.($record->family->head?->name ?? '-').') tidak bisa dipakai lagi.')
+            ->schema(fn (DataUpdate $record) => self::kkJemaatBaru($record) ? [
+                Checkbox::make('hapus_kk')->label('Hapus juga KK '.$record->family->code.' & jemaat "'.$record->family->head?->name.'" (baru dibuat, mis. salah ketik)')
+                    ->default(true),
+            ] : [])
+            ->using(function (DataUpdate $record, array $data) {
+                $kk = ($data['hapus_kk'] ?? false) ? self::kkJemaatBaru($record) : null;
+                DB::transaction(function () use ($record, $kk) {
+                    $record->delete();
+                    if ($kk) {
+                        $kk->update(['head_member_id' => null]);
+                        $kk->members()->get()->each->delete();
+                        $kk->delete();
+                    }
+                });
+
+                return true;
+            })
+            ->successRedirectUrl(fn () => self::getUrl('index'));
     }
 
     /** Buka WhatsApp berisi pesan + link, dan tandai sudah dikirim. */

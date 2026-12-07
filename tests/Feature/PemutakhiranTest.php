@@ -169,6 +169,21 @@ class PemutakhiranTest extends TestCase
         $this->assertStringContainsString('wa.me/6281211112222', app(PemutakhiranService::class)->waUrl($u));
         $this->get("/perbarui/{$u->token}")->assertOk()->assertSee('Yohanes Pendatang');
 
+        // Cari dulu: KK ditemukan lewat nama kepala, nama anggota, atau ID KK.
+        $this->assertArrayHasKey($this->kk->id, ListDataUpdates::cariKk('ayah pmt'));
+        $this->assertStringContainsString('anggota: ANAK PMT', ListDataUpdates::cariKk('anak pmt')[$this->kk->id]);
+        $this->assertArrayHasKey($this->kk->id, ListDataUpdates::cariKk($this->kk->code));
+
+        // Salah ketik: hapus link sekaligus KK & jemaat baru tsb; KK lama hanya linknya yang terhapus.
+        Livewire::test(ViewDataUpdate::class, ['record' => $u->id])
+            ->callAction('delete', ['hapus_kk' => true])->assertHasNoActionErrors();
+        $this->assertNull(Member::where('name', 'Yohanes Pendatang')->first());
+        $this->assertSame($jmlKk, Family::count());
+        $lama = DataUpdate::where('family_id', $this->kk->id)->sole();
+        Livewire::test(ListDataUpdates::class)->callTableAction('delete', $lama)->assertHasNoTableActionErrors();
+        $this->assertSame(0, DataUpdate::where('family_id', $this->kk->id)->count());
+        $this->assertNotNull($this->kk->fresh(), 'KK lama tidak ikut terhapus');
+
         $penyambut = User::create(['name' => 'Penyambut', 'username' => 'penyambut-uji', 'email' => 'p@uji.test', 'password' => 'rahasia123', 'is_active' => true]);
         $penyambut->assignRole('penyambut');
         $this->actingAs($penyambut);
