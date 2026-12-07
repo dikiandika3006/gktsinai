@@ -44,7 +44,9 @@ class JemaatApiTest extends TestCase
     public function test_daftar_per_keluarga(): void
     {
         $h = $this->h();
-        $f = Family::whereNotNull('head_member_id')->has('members', '>=', 2)->firstOrFail();
+        // Data demo acak: pilih KK yang kepalanya masih tercatat (bukan meninggal/keluar), agar ikut tampil.
+        $f = Family::whereNotNull('head_member_id')->has('members', '>=', 2)
+            ->whereHas('head', fn ($q) => $q->tercatat())->firstOrFail();
         $anggota = Member::where('family_id', $f->id)->where('id', '!=', $f->head_member_id)->tercatat()->firstOrFail();
         // Kepala tetap di atas walau kolom hubungannya bukan "kepala" (data lama) dan ada anggota lebih tua.
         Member::whereKey($f->head_member_id)->update(['family_relation' => 'lainnya', 'birth_date' => '2010-01-01']);
