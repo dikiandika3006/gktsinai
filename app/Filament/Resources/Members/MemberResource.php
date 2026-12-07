@@ -330,6 +330,7 @@ class MemberResource extends Resource
     {
         return [
             EventsRelationManager::class,
+            RelationManagers\FamilyChangesRelationManager::class,
             CommissionsRelationManager::class,
             RelationManagers\VisitsRelationManager::class,
             RelationManagers\AttendancesRelationManager::class,

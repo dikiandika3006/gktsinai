@@ -1,6 +1,6 @@
 # Rencana Penggabungan Aplikasi Keuangan (gkt) ke gktsinai
 
-Status: **rencana disetujui** (keputusan user 6 Desember 2026, lihat bagian 7). Pengerjaan mulai dari Tahap 0.
+Status: **berjalan**. Tahap 0: sisi GitHub selesai, aktivasi hPanel belum. Tahap 1: selesai 7 Des 2026 (akun bendahara dibuat di produksi). Berikutnya Tahap 2.
 
 ## 1. Tujuan
 
