@@ -58,7 +58,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <Button onClick={() => window.location.reload()}>
                 <RotateCw /> Muat ulang
               </Button>
-              <Button variant="outline" onClick={() => window.location.assign('/keuangan/')}>
+              <Button variant="outline" onClick={() => window.location.assign('/keuangan')}>
                 <LayoutDashboard /> Ke Dashboard
               </Button>
             </div>
