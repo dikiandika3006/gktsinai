@@ -15,6 +15,7 @@ Route::get('/app/unduh/{release}', [AppReleaseController::class, 'download'])->m
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AbsenApiController::class, 'logout']);
     Route::get('/me', [AbsenApiController::class, 'me']);
+    Route::post('/password', [AbsenApiController::class, 'gantiPassword'])->middleware('throttle:6,1');
 
     Route::post('/sesi', [AbsenApiController::class, 'openSession']);
     Route::get('/sesi/{session}/data', [AbsenApiController::class, 'data']);
