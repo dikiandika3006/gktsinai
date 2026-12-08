@@ -35,7 +35,7 @@ class WorshipScheduleResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Pelayanan';
+    protected static string|\UnitEnum|null $navigationGroup = 'Ibadah & Kehadiran';
 
     protected static ?string $slug = 'jadwal-ibadah';
 

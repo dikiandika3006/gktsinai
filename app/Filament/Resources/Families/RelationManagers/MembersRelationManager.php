@@ -6,7 +6,6 @@ use App\Filament\Actions\KeluargaActions;
 use App\Filament\Resources\Members\MemberResource;
 use App\Support\Opsi;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -23,6 +22,8 @@ class MembersRelationManager extends RelationManager
     protected static string $relationship = 'members';
 
     protected static ?string $title = 'Anggota Keluarga';
+
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedUsers;
 
     protected static ?string $modelLabel = 'anggota';
 

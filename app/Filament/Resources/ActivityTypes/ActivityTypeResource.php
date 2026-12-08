@@ -28,7 +28,7 @@ class ActivityTypeResource extends Resource
 
     protected static ?string $slug = 'jenis-kegiatan';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $modelLabel = 'Jenis Kegiatan';
 

@@ -19,9 +19,9 @@ class JadwalBulanan extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTableCells;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Pelayanan';
+    protected static string|\UnitEnum|null $navigationGroup = 'Ibadah & Kehadiran';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Jadwal Bulanan';
 

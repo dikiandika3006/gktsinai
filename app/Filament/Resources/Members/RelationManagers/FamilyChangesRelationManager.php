@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Members\RelationManagers;
 use App\Filament\Resources\Families\FamilyResource;
 use App\Models\FamilyChange;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -14,6 +15,8 @@ class FamilyChangesRelationManager extends RelationManager
     protected static string $relationship = 'familyChanges';
 
     protected static ?string $title = 'Riwayat KK';
+
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedArrowsRightLeft;
 
     protected static ?string $modelLabel = 'riwayat KK';
 
@@ -35,7 +38,9 @@ class FamilyChangesRelationManager extends RelationManager
                 TextColumn::make('created_at')->label('Tanggal')->dateTime('d/m/Y H:i'),
                 TextColumn::make('type')->label('Jenis')->badge()
                     ->formatStateUsing(fn ($state) => FamilyChange::JENIS[$state] ?? $state)
-                    ->color(fn ($state) => match ($state) { 'pecah' => 'warning', 'gabung' => 'info', 'kepala' => 'success', default => 'gray' }),
+                    ->color(fn ($state) => match ($state) {
+                        'pecah' => 'warning', 'gabung' => 'info', 'kepala' => 'success', default => 'gray'
+                    }),
                 $kk('from')->label('Dari KK'),
                 $kk('to')->label('Ke KK'),
                 TextColumn::make('notes')->label('Keterangan')->placeholder('-')->wrap(),

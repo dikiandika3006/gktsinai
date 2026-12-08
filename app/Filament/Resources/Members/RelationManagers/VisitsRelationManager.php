@@ -21,6 +21,8 @@ class VisitsRelationManager extends RelationManager
 
     protected static ?string $title = 'Visitasi';
 
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedHomeModern;
+
     protected static ?string $modelLabel = 'kunjungan';
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -69,7 +71,9 @@ class VisitsRelationManager extends RelationManager
                     ->weight(fn (Visit $record) => $record->member_id === $member->id ? 'bold' : null),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn ($state) => Opsi::label(Opsi::STATUS_VISITASI, $state))
-                    ->color(fn ($state) => match ($state) { 'selesai' => 'success', 'batal' => 'gray', default => 'warning' }),
+                    ->color(fn ($state) => match ($state) {
+                        'selesai' => 'success', 'batal' => 'gray', default => 'warning'
+                    }),
                 TextColumn::make('team.name')->label('Tim')->badge(),
                 TextColumn::make('report.follow_up')->label('Tindak lanjut')->limit(60)->wrap()
                     ->state(fn (Visit $record) => $record->report?->canBeReadBy(auth()->user()) ? $record->report->follow_up : null)

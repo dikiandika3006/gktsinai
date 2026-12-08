@@ -13,6 +13,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,8 @@ class EventsRelationManager extends RelationManager
     protected static string $relationship = 'events';
 
     protected static ?string $title = 'Sakramen & Mutasi';
+
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedSparkles;
 
     protected static ?string $modelLabel = 'riwayat';
 

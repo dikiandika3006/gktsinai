@@ -20,6 +20,9 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -81,6 +84,30 @@ class FamilyResource extends Resource
                     ->visibleOn('edit'),
                 Textarea::make('notes')->label('Catatan')->rows(2)->columnSpanFull(),
             ]),
+            // Saat membuat KK: isi anggota sekaligus (baris pertama = kepala keluarga).
+            Section::make('Anggota keluarga')->visibleOn('create')
+                ->description('Baris dengan hubungan "Kepala Keluarga" otomatis menjadi kepala KK. Kosongkan bila anggota ditambahkan nanti.')
+                ->schema([
+                    Repeater::make('anggota_baru')->hiddenLabel()
+                        ->table([
+                            TableColumn::make('Nama lengkap')->markAsRequired(),
+                            TableColumn::make('Hubungan'),
+                            TableColumn::make('L/P'),
+                            TableColumn::make('Tanggal lahir'),
+                            TableColumn::make('No. HP'),
+                            TableColumn::make('Status'),
+                        ])
+                        ->schema([
+                            TextInput::make('name')->required()->maxLength(255),
+                            Select::make('family_relation')->options(Opsi::HUBUNGAN)->default('anak'),
+                            Select::make('gender')->options(['L' => 'L', 'P' => 'P']),
+                            DatePicker::make('birth_date')->maxDate(today()),
+                            TextInput::make('phone')->tel(),
+                            Select::make('membership_status')->options(Opsi::KEANGGOTAAN)->default('simpatisan')->required(),
+                        ])
+                        ->default([['name' => null, 'family_relation' => 'kepala', 'gender' => null, 'birth_date' => null, 'phone' => null, 'membership_status' => 'simpatisan']])
+                        ->addActionLabel('Tambah anggota')->reorderable(false)->compact(),
+                ]),
             Section::make('Lokasi')->columns(3)->collapsible()->schema([
                 TextInput::make('latitude')->numeric()->disabled(! $pin)->live(onBlur: true),
                 TextInput::make('longitude')->numeric()->disabled(! $pin)->live(onBlur: true),
@@ -154,16 +181,16 @@ class FamilyResource extends Resource
 
                         return $cocok->isEmpty() ? null : 'Anggota: '.$cocok->pluck('name')->join(', ');
                     }),
-                TextColumn::make('address')->label('Alamat')->limit(40)->searchable()->visible($kontak)->wrap(),
+                TextColumn::make('address')->label('Alamat')->limit(40)->searchable()->visible($kontak)->wrap()->visibleFrom('md'),
                 TextColumn::make('region.name')->label('Wilayah')->sortable(),
-                TextColumn::make('members_count')->label('Anggota')->sortable(),
-                TextColumn::make('phone')->label('HP')->visible($kontak)->toggleable(),
-                TextColumn::make('geocode_status')->label('Lokasi')->badge()->visible($kontak)
+                TextColumn::make('members_count')->label('Anggota')->sortable()->visibleFrom('sm'),
+                TextColumn::make('phone')->label('HP')->visible($kontak)->toggleable()->visibleFrom('lg'),
+                TextColumn::make('geocode_status')->label('Lokasi')->badge()->visible($kontak)->visibleFrom('lg')
                     ->formatStateUsing(fn ($state) => Opsi::label(Opsi::GEOCODE, $state))
                     ->color(fn ($state) => match ($state) {
                         'tepat', 'manual' => 'success', 'perkiraan' => 'warning', 'gagal' => 'danger', default => 'gray'
                     }),
-                TextColumn::make('lastVisit.realized_date')->label('Terakhir dikunjungi')->date('d/m/Y')->placeholder('Belum pernah'),
+                TextColumn::make('lastVisit.realized_date')->label('Terakhir dikunjungi')->date('d/m/Y')->placeholder('Belum pernah')->visibleFrom('lg'),
                 TextColumn::make('dimutakhirkan_at')->label('Dimutakhirkan')->date('d/m/Y')->sortable()->placeholder('Belum pernah')
                     ->color(fn (Family $r) => $r->dimutakhirkan_at?->gt(now()->subYear()) ? 'success' : 'warning')->toggleable(),
                 TextColumn::make('data_diubah_at')->label('Data diubah')->dateTime('d/m/Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),

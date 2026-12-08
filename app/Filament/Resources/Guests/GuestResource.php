@@ -93,7 +93,7 @@ class GuestResource extends Resource
 
         return $schema->components([
             Section::make('Data tamu (TF-01)')->columns(3)->schema([
-                TextInput::make('name')->label('Nama')->required(),
+                TextInput::make('name')->label('Nama')->required()->autofocus(),
                 TextInput::make('phone')->label('No. HP / WA')->tel(),
                 TextInput::make('city')->label('Alamat / kota'),
                 TextInput::make('came_with')->label('Datang dengan siapa'),

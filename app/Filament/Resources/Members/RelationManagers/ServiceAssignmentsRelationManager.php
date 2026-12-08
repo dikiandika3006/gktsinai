@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\Members\RelationManagers;
 
-use App\Models\ServiceAssignment;
 use App\Support\Opsi;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -16,6 +16,8 @@ class ServiceAssignmentsRelationManager extends RelationManager
     protected static string $relationship = 'serviceAssignments';
 
     protected static ?string $title = 'Pelayanan';
+
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedMicrophone;
 
     protected static ?string $modelLabel = 'tugas';
 
