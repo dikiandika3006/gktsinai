@@ -338,6 +338,7 @@ return array(
     'App\\Services\\PemeriksaJadwal' => $baseDir . '/app/Services/PemeriksaJadwal.php',
     'App\\Services\\PemutakhiranService' => $baseDir . '/app/Services/PemutakhiranService.php',
     'App\\Services\\StatistikTahunanService' => $baseDir . '/app/Services/StatistikTahunanService.php',
+    'App\\Services\\UcapanService' => $baseDir . '/app/Services/UcapanService.php',
     'App\\Services\\VisitSuggestionService' => $baseDir . '/app/Services/VisitSuggestionService.php',
     'App\\Support\\HakAkses' => $baseDir . '/app/Support/HakAkses.php',
     'App\\Support\\Opsi' => $baseDir . '/app/Support/Opsi.php',

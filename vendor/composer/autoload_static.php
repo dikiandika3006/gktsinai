@@ -1110,6 +1110,7 @@ class ComposerStaticInit59df785bef77bca5cf62664d0301f1e1
         'App\\Services\\PemeriksaJadwal' => __DIR__ . '/../..' . '/app/Services/PemeriksaJadwal.php',
         'App\\Services\\PemutakhiranService' => __DIR__ . '/../..' . '/app/Services/PemutakhiranService.php',
         'App\\Services\\StatistikTahunanService' => __DIR__ . '/../..' . '/app/Services/StatistikTahunanService.php',
+        'App\\Services\\UcapanService' => __DIR__ . '/../..' . '/app/Services/UcapanService.php',
         'App\\Services\\VisitSuggestionService' => __DIR__ . '/../..' . '/app/Services/VisitSuggestionService.php',
         'App\\Support\\HakAkses' => __DIR__ . '/../..' . '/app/Support/HakAkses.php',
         'App\\Support\\Opsi' => __DIR__ . '/../..' . '/app/Support/Opsi.php',

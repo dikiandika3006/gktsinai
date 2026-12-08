@@ -51,14 +51,14 @@ class JemaatApiController extends Controller
     }
 
     /** Jemaat yang berulang tahun hari ini s.d. 6 hari ke depan. */
-    public function ulangTahun(Request $request)
+    public function ulangTahun(Request $request, \App\Services\UcapanService $ucapan)
     {
         $u = $request->user();
         abort_unless($u->can('viewAny', Member::class), 403);
         $today = today();
 
         return response()->json(Member::query()->visibleTo($u)->tercatat()->whereNotNull('birth_date')
-            ->with('family.region:id,name')->get(['id', 'code', 'name', 'birth_date', 'family_id'])
+            ->with(['family.region:id,name', 'family.head:id,phone'])->get(['id', 'code', 'name', 'gender', 'phone', 'birth_date', 'family_id'])
             ->map(function (Member $m) use ($today) {
                 $ultah = $m->birth_date->copy()->year($today->year);
                 if ($m->birth_date->format('m-d') === '02-29' && ! $today->isLeapYear()) {
@@ -77,6 +77,8 @@ class JemaatApiController extends Controller
                 'region' => $r['m']->family?->region?->name,
                 'date' => $r['tgl']->toDateString(), 'umur' => (int) $r['m']->birth_date->diffInYears($r['tgl']),
                 'hari_ini' => $r['hari'] === 0,
+                'nomor' => $ucapan->nomor($r['m']),
+                'wa_url' => $ucapan->waUrl($ucapan->nomor($r['m']), $ucapan->ulangTahun($r['m'], (int) $r['m']->birth_date->diffInYears($r['tgl']))),
             ])->values());
     }
 
@@ -555,13 +557,15 @@ class JemaatApiController extends Controller
         $u = $request->user();
         abort_unless($u->can('create', \App\Models\DataUpdate::class) && $u->can('update', $family), 403, 'Anda tidak boleh meminta pemutakhiran data KK ini.');
         $d = $svc->linkUntuk($family);
+        $pesan = $svc->pesanWa($d);   // sebelum ditandai terkirim, agar kiriman ulang berbunyi "mengingatkan kembali"
+        $wa = $svc->waUrl($d);
         $d->update(['sent_at' => now()]);
 
         return response()->json([
             'id' => $d->id,
             'url' => $d->url,
-            'pesan' => $svc->pesanWa($d),
-            'wa_url' => $svc->waUrl($d),
+            'pesan' => $pesan,
+            'wa_url' => $wa,
             'nomor' => $svc->nomorWa($family),
             'status' => \App\Models\DataUpdate::STATUS[$d->status],
             'diisi' => $d->submitted_at?->toIso8601String(),

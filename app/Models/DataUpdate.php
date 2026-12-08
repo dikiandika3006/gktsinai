@@ -20,6 +20,9 @@ class DataUpdate extends Model
     /** Masa berlaku link (hari). */
     public const BERLAKU_HARI = 30;
 
+    /** Sudah dikirim sekian hari tapi belum diisi: perlu diingatkan. */
+    public const INGATKAN_HARI = 7;
+
     protected $guarded = ['id'];
 
     protected function casts(): array
