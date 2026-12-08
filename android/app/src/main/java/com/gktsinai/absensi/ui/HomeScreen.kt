@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -231,6 +232,16 @@ private fun UltahCard(vm: AppViewModel) {
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                         color = if (u.hariIni) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
                     )
+                    // Kirim ucapan lewat WhatsApp (pesan sudah disiapkan server).
+                    u.waUrl?.let { url ->
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        IconButton(onClick = {
+                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                        }) {
+                            Icon(Icons.Filled.Phone, "Kirim ucapan lewat WhatsApp",
+                                tint = if (u.nomor != null) androidx.compose.ui.graphics.Color(0xFF25D366) else Muted)
+                        }
+                    }
                 }
             }
             if (list.size > 3) {

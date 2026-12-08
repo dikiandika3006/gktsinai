@@ -240,7 +240,7 @@ private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onAks
                         ) { Text(a.judul, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
                     }
                 }
-                KirimLinkPemutakhiran(vm, f.id)
+                KirimLinkPemutakhiran(vm, f.id, m.id)
             }
         }
     }
@@ -248,11 +248,15 @@ private fun KeluargaCard(vm: AppViewModel, m: MemberDetail, f: FamilyInfo, onAks
 
 /** Tombol + dialog: kirim link formulir pemutakhiran data ke keluarga lewat WA atau aplikasi lain. */
 @Composable
-private fun KirimLinkPemutakhiran(vm: AppViewModel, familyId: Int) {
+private fun KirimLinkPemutakhiran(vm: AppViewModel, familyId: Int, memberId: Int) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var link by remember(familyId) { mutableStateOf<com.gktsinai.absensi.data.LinkPemutakhiran?>(null) }
     fun buka(i: android.content.Intent) = runCatching { ctx.startActivity(i) }
+    // Baru saja didaftarkan sebagai jemaat baru: langsung buka dialog kirim link.
+    androidx.compose.runtime.LaunchedEffect(memberId) {
+        if (vm.tawarLinkUntuk == memberId) { vm.tawarLinkUntuk = null; link = vm.linkPemutakhiran(familyId) }
+    }
 
     androidx.compose.material3.Button(
         onClick = { scope.launch { link = vm.linkPemutakhiran(familyId) } },

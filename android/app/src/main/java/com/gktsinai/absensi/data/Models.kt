@@ -300,4 +300,4 @@ fun JSONObject.presentMap(name: String): Map<Int, String> {
 data class PerhatianRow(val id: Int, val name: String, val code: String?, val region: String?, val reason: String, val lastSeen: String?)
 
 /** Jemaat yang berulang tahun minggu ini. */
-data class UltahRow(val id: Int, val name: String, val region: String?, val date: String, val umur: Int, val hariIni: Boolean)
+data class UltahRow(val id: Int, val name: String, val region: String?, val date: String, val umur: Int, val hariIni: Boolean, val waUrl: String? = null, val nomor: String? = null)

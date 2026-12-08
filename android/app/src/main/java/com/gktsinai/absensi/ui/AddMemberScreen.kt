@@ -192,7 +192,7 @@ fun AddMemberScreen(vm: AppViewModel, snackbar: @Composable () -> Unit) {
                 onClick = {
                     scope.launch {
                         val id = vm.saveMember(if (gabung) f else f.copy(family = null))
-                        if (id != null) { vm.addingMember = false; vm.openMember(id) }
+                        if (id != null) { vm.addingMember = false; if (!gabung) vm.tawarLinkUntuk = id; vm.openMember(id) }
                     }
                 },
                 enabled = valid && !vm.busy,

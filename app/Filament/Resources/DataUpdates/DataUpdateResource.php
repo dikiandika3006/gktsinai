@@ -71,7 +71,9 @@ class DataUpdateResource extends Resource
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn ($state, DataUpdate $r) => $r->bisaDiisi() || $state !== 'menunggu' ? DataUpdate::STATUS[$state] : 'Kedaluwarsa')
                     ->color(fn ($state) => match ($state) { 'masuk' => 'warning', 'disetujui' => 'success', 'ditolak' => 'danger', default => 'gray' }),
-                TextColumn::make('sent_at')->label('Dikirim WA')->since()->placeholder('Belum'),
+                TextColumn::make('sent_at')->label('Dikirim WA')->since()->placeholder('Belum')
+                    ->color(fn (DataUpdate $r) => app(PemutakhiranService::class)->perluDiingatkan($r) ? 'danger' : null)
+                    ->description(fn (DataUpdate $r) => app(PemutakhiranService::class)->perluDiingatkan($r) ? 'Belum diisi — ingatkan' : null),
                 TextColumn::make('filled_by')->label('Diisi oleh')->placeholder('-')
                     ->description(fn (DataUpdate $r) => $r->submitted_at?->format('d/m/Y H:i')),
                 TextColumn::make('expires_at')->label('Berlaku s.d.')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
@@ -81,6 +83,8 @@ class DataUpdateResource extends Resource
                 ? $query : $query->whereIn('status', ['menunggu', 'masuk']))
             ->filters([
                 Filter::make('semua')->label('Tampilkan semua (termasuk yang sudah disetujui/ditolak)')->checkbox()->query(fn (Builder $query) => $query),
+                Filter::make('ingatkan')->label('Perlu diingatkan (dikirim > '.DataUpdate::INGATKAN_HARI.' hari, belum diisi)')->checkbox()
+                    ->query(fn (Builder $query) => $query->where('status', 'menunggu')->where('sent_at', '<=', now()->subDays(DataUpdate::INGATKAN_HARI))),
                 SelectFilter::make('status')->options(DataUpdate::STATUS),
                 SelectFilter::make('region')->label('Wilayah')->relationship('family.region', 'name'),
             ], layout: FiltersLayout::AboveContent)
@@ -88,6 +92,7 @@ class DataUpdateResource extends Resource
             ->recordActions([
                 ViewAction::make()->label(fn (DataUpdate $r) => $r->status === 'masuk' ? 'Periksa' : 'Lihat'),
                 self::kirimWa(),
+                self::perpanjang(),
                 self::salinLink(),
                 self::hapus(),
             ])
@@ -135,10 +140,22 @@ class DataUpdateResource extends Resource
     /** Buka WhatsApp berisi pesan + link, dan tandai sudah dikirim. */
     public static function kirimWa(): Action
     {
-        return Action::make('wa')->label('Kirim WA')->icon(Heroicon::OutlinedChatBubbleLeftRight)->color('success')
+        return Action::make('wa')->icon(Heroicon::OutlinedChatBubbleLeftRight)->color('success')
+            ->label(fn (DataUpdate $record) => app(PemutakhiranService::class)->perluDiingatkan($record) ? 'Ingatkan WA' : 'Kirim WA')
             ->visible(fn (DataUpdate $record) => $record->bisaDiisi())
             ->url(fn (DataUpdate $record) => app(PemutakhiranService::class)->waUrl($record), shouldOpenInNewTab: true)
             ->extraAttributes(fn (DataUpdate $record) => ['x-on:click' => '$wire.call(\'tandaiTerkirim\', '.$record->id.')']);
+    }
+
+    /** Link belum diisi tapi masa berlakunya habis: perpanjang supaya bisa dikirim ulang. */
+    public static function perpanjang(): Action
+    {
+        return Action::make('perpanjang')->label('Perpanjang')->icon(Heroicon::OutlinedClock)->color('warning')
+            ->visible(fn (DataUpdate $record) => $record->status === 'menunggu' && $record->expires_at->isPast())
+            ->action(function (DataUpdate $record) {
+                $record->update(['expires_at' => now()->addDays(DataUpdate::BERLAKU_HARI)]);
+                \Filament\Notifications\Notification::make()->success()->title('Link diperpanjang '.DataUpdate::BERLAKU_HARI.' hari — kirim ulang lewat WA')->send();
+            });
     }
 
     public static function salinLink(): Action

@@ -30,7 +30,7 @@ class BirthdayWidget extends Widget
 
         return Member::query()->visibleTo(auth()->user())->tercatat()->whereNotNull($kolom)
             ->whereRaw("DATE_FORMAT({$kolom}, '%m-%d') IN (".implode(',', array_fill(0, count($md), '?')).')', $md)
-            ->with('family.region')->get()
+            ->with(['family.region', 'family.head'])->get()
             ->map(function (Member $m) use ($kolom, $awal) {
                 $tgl = $m->{$kolom};
                 $hariIni = Carbon::create($awal->year, $tgl->month, $tgl->day);

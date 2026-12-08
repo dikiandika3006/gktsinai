@@ -370,6 +370,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closeMember() { memberStack = memberStack.dropLast(1) }
 
     var addingMember by mutableStateOf(false)
+    /** Jemaat baru (KK baru) dari HP: setelah tersimpan, langsung tawarkan kirim link update data ke keluarganya. */
+    var tawarLinkUntuk by mutableStateOf<Int?>(null)
 
     /** Naik setiap ada perubahan data jemaat, agar daftar dimuat ulang. */
     var memberVersion by mutableStateOf(0)
@@ -472,7 +474,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun ulangTahun(): List<com.gktsinai.absensi.data.UltahRow> = fetch {
         api.getArray("ulang-tahun").objects().map {
-            com.gktsinai.absensi.data.UltahRow(it.getInt("id"), it.optString("name"), it.str("region"), it.optString("date"), it.optInt("umur"), it.optBoolean("hari_ini"))
+            com.gktsinai.absensi.data.UltahRow(it.getInt("id"), it.optString("name"), it.str("region"), it.optString("date"), it.optInt("umur"), it.optBoolean("hari_ini"), it.str("wa_url"), it.str("nomor"))
         }
     }.orEmpty()
 

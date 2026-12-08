@@ -61,13 +61,23 @@ class PemutakhiranService
             ?? $family->members()->whereNotNull('phone')->orderByRaw('id = ? DESC', [$family->head_member_id ?? 0])->value('phone');
     }
 
+    /** Link sudah dikirim sejak $hari hari lalu tetapi belum diisi keluarga. */
+    public function perluDiingatkan(DataUpdate $u, int $hari = DataUpdate::INGATKAN_HARI): bool
+    {
+        return $u->status === 'menunggu' && $u->sent_at && $u->sent_at->lte(now()->subDays($hari));
+    }
+
     public function pesanWa(DataUpdate $u): string
     {
         $f = $u->family;
         $sapaan = $f->head ? ($f->head->gender === 'P' ? 'Ibu ' : 'Bapak ').$f->head->name : 'Bapak/Ibu';
 
+        $ingat = $this->perluDiingatkan($u, 1)
+            ? 'Mengingatkan kembali pesan kami sebelumnya: '
+            : '';
+
         return "Shalom {$sapaan},\n\n"
-            .config('sij.church_name')." sedang memperbarui data jemaat. Mohon bantuannya memeriksa dan melengkapi data keluarga (tanggal lahir, No. HP, baptis/sidi, dll.) melalui link berikut:\n\n"
+            .$ingat.config('sij.church_name')." sedang memperbarui data jemaat. Mohon bantuannya memeriksa dan melengkapi data keluarga (tanggal lahir, No. HP, baptis/sidi, dll.) melalui link berikut:\n\n"
             ."{$u->url}\n\n"
             .'Link berlaku sampai '.$u->expires_at->translatedFormat('j F Y').". Data hanya dipakai untuk pelayanan gereja.\n\n"
             .'Terima kasih, Tuhan Yesus memberkati.';
