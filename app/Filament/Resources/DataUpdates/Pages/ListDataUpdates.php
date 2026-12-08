@@ -94,22 +94,35 @@ class ListDataUpdates extends ListRecords
                 }),
             Action::make('buat_massal')->label('Buat link untuk banyak KK')->icon(Heroicon::OutlinedPlus)
                 ->visible(fn () => auth()->user()->kelolaJemaat())
-                ->modalDescription('Link dibuat untuk setiap KK yang belum punya link aktif. Setelah itu kirim satu per satu dengan tombol "Kirim WA".')
+                ->modalDescription('Pilih jemaat/KK satu per satu, atau kosongkan untuk semua KK di wilayah. Link hanya dibuat untuk KK yang belum punya link aktif. Setelah itu kirim dengan tombol "Kirim WA".')
+                ->modalSubmitActionLabel('Buat link')
                 ->schema([
+                    Select::make('family_ids')->label('Pilih jemaat / KK (boleh banyak)')
+                        ->placeholder('Ketik nama jemaat atau ID KK…')
+                        ->helperText('Kosongkan untuk membuat link bagi semua KK (di wilayah yang dipilih).')
+                        ->multiple()->searchable()
+                        ->getSearchResultsUsing(fn (string $search) => self::cariKk($search))
+                        ->getOptionLabelsUsing(fn (array $values) => Family::with('head')->whereKey($values)->get()
+                            ->mapWithKeys(fn (Family $f) => [$f->id => $f->code.' — '.($f->head?->name ?? '-')])->all())
+                        ->live(),
                     Select::make('region_id')->label('Wilayah')->placeholder('Semua wilayah')
+                        ->hidden(fn (Get $get) => filled($get('family_ids')))
                         ->options(fn () => Region::orderBy('name')->pluck('name', 'id')),
                 ])
                 ->action(function (array $data) {
                     $svc = app(PemutakhiranService::class);
                     $n = 0;
+                    $pilih = array_filter((array) ($data['family_ids'] ?? []));
                     Family::query()->visibleTo(auth()->user())->has('members')
-                        ->when($data['region_id'] ?? null, fn ($q, $r) => $q->where('region_id', $r))
+                        ->when($pilih, fn ($q) => $q->whereKey($pilih), fn ($q) => $q->when($data['region_id'] ?? null, fn ($q, $r) => $q->where('region_id', $r)))
                         ->whereDoesntHave('dataUpdates', fn ($q) => $q->aktif())
                         ->each(function (Family $f) use ($svc, &$n) {
                             $svc->linkUntuk($f);
                             $n++;
                         });
-                    Notification::make()->success()->title("{$n} link baru dibuat")->send();
+                    $sudah = $pilih ? count($pilih) - $n : 0;
+                    Notification::make()->success()->title("{$n} link baru dibuat")
+                        ->body($sudah > 0 ? "{$sudah} KK lain sudah punya link aktif (tidak dibuat ulang)." : null)->send();
                 }),
         ];
     }
