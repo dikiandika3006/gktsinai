@@ -184,6 +184,16 @@ class PemutakhiranTest extends TestCase
         $this->assertSame(0, DataUpdate::where('family_id', $this->kk->id)->count());
         $this->assertNotNull($this->kk->fresh(), 'KK lama tidak ikut terhapus');
 
+        // Buat link untuk KK yang dipilih saja.
+        $lain = Family::has('members')->whereKeyNot($this->kk->id)->doesntHave('dataUpdates')->first();
+        $jmlLink = DataUpdate::count();
+        Livewire::test(ListDataUpdates::class)->callAction('buat_massal', ['family_ids' => [$this->kk->id]])->assertHasNoActionErrors();
+        $this->assertSame($jmlLink + 1, DataUpdate::count());
+        $this->assertSame(1, DataUpdate::where('family_id', $this->kk->id)->count());
+        if ($lain) {
+            $this->assertSame(0, DataUpdate::where('family_id', $lain->id)->count(), 'KK yang tidak dipilih tidak dibuatkan link');
+        }
+
         $penyambut = User::create(['name' => 'Penyambut', 'username' => 'penyambut-uji', 'email' => 'p@uji.test', 'password' => 'rahasia123', 'is_active' => true]);
         $penyambut->assignRole('penyambut');
         $this->actingAs($penyambut);
