@@ -17,6 +17,7 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Attributes\Url;
 
 /** Menjalankan perintah artisan dari panel, untuk hosting tanpa SSH. Khusus super admin. */
 class Pemeliharaan extends Page
@@ -25,9 +26,9 @@ class Pemeliharaan extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWrenchScrewdriver;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Pengaturan';
+    protected static string|\UnitEnum|null $navigationGroup = 'Perawatan Data';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $title = 'Pemeliharaan Sistem';
 
@@ -36,7 +37,7 @@ class Pemeliharaan extends Page
     public array $pending = [];
 
     /** Tab aktif: database | data | peta | paket (diingat di URL). */
-    #[\Livewire\Attributes\Url]
+    #[Url]
     public string $tab = 'database';
 
     public static function canAccess(): bool

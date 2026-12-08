@@ -18,7 +18,7 @@ class HakAksesPeran extends Page
 
     protected static string|\UnitEnum|null $navigationGroup = 'Pengaturan';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $slug = 'hak-akses';
 

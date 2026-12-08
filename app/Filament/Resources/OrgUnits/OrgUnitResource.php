@@ -38,7 +38,7 @@ class OrgUnitResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Pelayanan';
 
-    protected static ?int $navigationSort = 11;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $slug = 'unit-organisasi';
 

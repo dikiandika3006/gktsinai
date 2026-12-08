@@ -3,13 +3,16 @@
 namespace App\Filament\Resources\Members\RelationManagers;
 
 use App\Models\ActivitySession;
+use App\Models\ActivityType;
 use App\Models\Attendance;
 use App\Models\Member;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /** Riwayat kehadiran pribadi + ringkasan 3 bulan terakhir. */
 class AttendancesRelationManager extends RelationManager
@@ -17,6 +20,8 @@ class AttendancesRelationManager extends RelationManager
     protected static string $relationship = 'attendances';
 
     protected static ?string $title = 'Kehadiran';
+
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedCheckCircle;
 
     protected static ?string $modelLabel = 'kehadiran';
 
@@ -47,7 +52,7 @@ class AttendancesRelationManager extends RelationManager
             'hadir' => $hadir->count(),
             'total' => $tanggalIbadah->count(),
             'persen' => $tanggalIbadah->count() ? (int) round($hadir->count() / $tanggalIbadah->count() * 100) : null,
-            'terakhir' => $terakhir ? \Illuminate\Support\Carbon::parse($terakhir)->format('d/m/Y') : null,
+            'terakhir' => $terakhir ? Carbon::parse($terakhir)->format('d/m/Y') : null,
         ];
     }
 
@@ -74,13 +79,15 @@ class AttendancesRelationManager extends RelationManager
                 TextColumn::make('session.activityType.name')->label('Ibadah / kegiatan')
                     ->description(fn (Attendance $record) => $record->session?->kebaktian),
                 TextColumn::make('method')->label('Cara')->badge()->color('gray')
-                    ->formatStateUsing(fn ($state) => match ($state) { 'petugas' => 'Petugas', 'qr' => 'Check-in QR', default => $state }),
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        'petugas' => 'Petugas', 'qr' => 'Check-in QR', default => $state
+                    }),
                 TextColumn::make('checked_in_at')->label('Jam')->time('H:i')->placeholder('-'),
             ])
             ->filters([
                 SelectFilter::make('jenis')->label('Ibadah / kegiatan')
-                    ->options(fn () => \App\Models\ActivityType::orderBy('name')->pluck('name', 'id'))
-                    ->query(fn ($query, array $data) => $data["value"] ? $query->where('activity_sessions.activity_type_id', $data['value']) : $query),
+                    ->options(fn () => ActivityType::orderBy('name')->pluck('name', 'id'))
+                    ->query(fn ($query, array $data) => $data['value'] ? $query->where('activity_sessions.activity_type_id', $data['value']) : $query),
             ])
             ->paginated([10, 25, 50]);
     }

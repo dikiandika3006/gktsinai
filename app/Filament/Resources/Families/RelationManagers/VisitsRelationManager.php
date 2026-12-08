@@ -19,6 +19,8 @@ class VisitsRelationManager extends RelationManager
 
     protected static ?string $title = 'Riwayat Kunjungan';
 
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedHomeModern;
+
     public function isReadOnly(): bool
     {
         return true;

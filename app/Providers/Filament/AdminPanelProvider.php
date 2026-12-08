@@ -72,6 +72,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Pastoral'),
                 NavigationGroup::make('Laporan'),
                 NavigationGroup::make('Pengaturan')->collapsed(),
+                NavigationGroup::make('Perawatan Data')->collapsed(),
             ])
             ->navigationItems([
                 NavigationItem::make('Keuangan')

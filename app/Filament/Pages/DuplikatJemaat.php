@@ -17,9 +17,9 @@ class DuplikatJemaat extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentDuplicate;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Jemaat';
+    protected static string|\UnitEnum|null $navigationGroup = 'Perawatan Data';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $title = 'Kemungkinan Duplikat';
 

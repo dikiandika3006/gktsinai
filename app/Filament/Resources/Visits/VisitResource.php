@@ -133,15 +133,15 @@ class VisitResource extends Resource
                 TextColumn::make('target_name')->label('KK / Orang')
                     ->searchable(query: fn ($query, $search) => $query->whereHas('family', fn ($f) => $f->where('code', 'like', "%{$search}%")
                         ->orWhereHas('head', fn ($h) => $h->where('name', 'like', "%{$search}%")))->orWhereHas('member', fn ($m) => $m->where('name', 'like', "%{$search}%"))),
-                TextColumn::make('family.region.name')->label('Wilayah'),
+                TextColumn::make('family.region.name')->label('Wilayah')->visibleFrom('lg'),
                 TextColumn::make('type')->label('Jenis')->badge()->formatStateUsing(fn ($state) => Opsi::label(Opsi::JENIS_VISITASI, $state)),
-                TextColumn::make('team.name')->label('Tim')->badge(),
+                TextColumn::make('team.name')->label('Tim')->badge()->visibleFrom('md'),
                 TextColumn::make('status')->badge()->formatStateUsing(fn ($state) => Opsi::label(Opsi::STATUS_VISITASI, $state))
                     ->color(fn ($state) => match ($state) {
                         'selesai' => 'success', 'batal' => 'gray', default => 'warning'
                     }),
-                TextColumn::make('realized_date')->label('Realisasi')->date('d/m/Y')->toggleable(),
-                TextColumn::make('report.id')->label('Laporan')->formatStateUsing(fn ($state) => $state ? 'Ada' : null)->placeholder('Belum'),
+                TextColumn::make('realized_date')->label('Realisasi')->date('d/m/Y')->toggleable()->visibleFrom('lg'),
+                TextColumn::make('report.id')->label('Laporan')->formatStateUsing(fn ($state) => $state ? 'Ada' : null)->placeholder('Belum')->visibleFrom('md'),
             ])
             ->filters([
                 SelectFilter::make('status')->options(Opsi::STATUS_VISITASI),

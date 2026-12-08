@@ -40,6 +40,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -206,6 +207,7 @@ class MemberResource extends Resource
     {
         $user = auth()->user();
         $kontak = $user?->lihatKontak();
+        $ubah = (bool) $user?->kelolaJemaat();
 
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['family.head:id,name,gender', 'family.region:id,name']))
@@ -227,18 +229,25 @@ class MemberResource extends Resource
             ->groupingSettingsInDropdownOnDesktop()
             ->defaultSort(fn (Builder $query) => $query->kepalaDulu())
             ->columns([
-                TextColumn::make('code')->label('Kode')->sortable()->searchable(),
+                TextColumn::make('code')->label('Kode')->sortable()->searchable()->visibleFrom('md'),
                 TextColumn::make('name')->label('Nama')->sortable()->searchable(['name', 'alias'])
                     ->description(fn (Member $r) => $r->alias),
-                TextColumn::make('gender')->label('L/P')->toggleable(),
+                TextColumn::make('gender')->label('L/P')->toggleable()->visibleFrom('md'),
                 TextColumn::make('age')->label('Umur')
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy('birth_date', $direction === 'asc' ? 'desc' : 'asc')),
                 TextColumn::make('birth_date')->label('Tgl lahir')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('family.code')->label('KK')->sortable()->searchable()
-                    ->description(fn (Member $r) => $r->family_relation ? Opsi::label(Opsi::HUBUNGAN, $r->family_relation) : null)
+                TextColumn::make('family.code')->label('KK')->sortable()->searchable()->visibleFrom('md')
+                    ->description(fn (Member $r) => ! $ubah && $r->family_relation ? Opsi::label(Opsi::HUBUNGAN, $r->family_relation) : null)
                     ->url(fn (Member $r) => $r->family_id ? FamilyResource::getUrl('view', ['record' => $r->family_id]) : null)
                     ->color('primary'),
-                TextColumn::make('family.region.name')->label('Wilayah')->toggleable(),
+                // Pengelola jemaat bisa mengubah hubungan & keaktifan langsung di tabel.
+                SelectColumn::make('family_relation')->label('Hubungan')->options(Opsi::HUBUNGAN)
+                    ->visible($ubah)->toggleable()->selectablePlaceholder(false)->visibleFrom('md')
+                    ->disabled(fn (Member $r) => ! $ubah || ! $r->family_id)
+                    // Dipilih "Kepala Keluarga": jadikan kepala KK (kepala lama otomatis jadi "Lainnya").
+                    ->afterStateUpdated(fn (Member $r, $state) => $state === 'kepala' && $r->family
+                        ? $r->family->update(['head_member_id' => $r->id]) : null),
+                TextColumn::make('family.region.name')->label('Wilayah')->toggleable()->visibleFrom('lg'),
                 TextColumn::make('membership_status')->label('Keanggotaan')->badge()
                     ->formatStateUsing(fn ($state) => Opsi::label(Opsi::KEANGGOTAAN, $state))
                     ->color(fn ($state) => match ($state) {
@@ -246,10 +255,12 @@ class MemberResource extends Resource
                         'simpatisan' => 'info',
                         default => 'gray',
                     }),
-                TextColumn::make('activity_status')->label('Keaktifan')->badge()
+                TextColumn::make('activity_status')->label('Keaktifan')->badge()->visible(! $ubah)
                     ->formatStateUsing(fn ($state) => Opsi::label(Opsi::KEAKTIFAN, $state))
                     ->color(fn ($state) => $state === 'aktif' ? 'success' : 'warning'),
-                TextColumn::make('phone')->label('HP')->visible($kontak)->toggleable(),
+                SelectColumn::make('activity_status')->label('Keaktifan')->options(Opsi::KEAKTIFAN)
+                    ->visible($ubah)->disabled(! $ubah)->selectablePlaceholder(false)->visibleFrom('md'),
+                TextColumn::make('phone')->label('HP')->visible($kontak)->toggleable()->visibleFrom('lg'),
                 TextColumn::make('commissions.name')->label('Komisi')->badge()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([

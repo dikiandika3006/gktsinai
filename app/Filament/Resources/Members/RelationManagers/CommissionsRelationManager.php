@@ -23,6 +23,8 @@ class CommissionsRelationManager extends RelationManager
 
     protected static ?string $title = 'Komisi';
 
+    protected static string|\BackedEnum|null $icon = Heroicon::OutlinedUserGroup;
+
     public function isReadOnly(): bool
     {
         return ! auth()->user()->kelolaJemaat();
