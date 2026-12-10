@@ -82,13 +82,14 @@ class DataUpdateResource extends Resource
             ->modifyQueryUsing(fn (Builder $query, $livewire) => ($livewire->tableFilters['semua']['isActive'] ?? false) || filled($livewire->tableFilters['status']['value'] ?? null)
                 ? $query : $query->whereIn('status', ['menunggu', 'masuk']))
             ->filters([
-                Filter::make('semua')->label('Tampilkan semua (termasuk yang sudah disetujui/ditolak)')->checkbox()->query(fn (Builder $query) => $query),
-                Filter::make('ingatkan')->label('Perlu diingatkan (dikirim > '.DataUpdate::INGATKAN_HARI.' hari, belum diisi)')->checkbox()
+                SelectFilter::make('status')->modifyFormFieldUsing(fn ($field) => $field->hiddenLabel())->placeholder('Semua status')->options(DataUpdate::STATUS),
+                SelectFilter::make('region')->modifyFormFieldUsing(fn ($field) => $field->hiddenLabel())->placeholder('Semua wilayah')->relationship('family.region', 'name'),
+                Filter::make('ingatkan')->label('Perlu diingatkan')->checkbox()
                     ->query(fn (Builder $query) => $query->where('status', 'menunggu')->where('sent_at', '<=', now()->subDays(DataUpdate::INGATKAN_HARI))),
-                SelectFilter::make('status')->options(DataUpdate::STATUS),
-                SelectFilter::make('region')->label('Wilayah')->relationship('family.region', 'name'),
+                Filter::make('semua')->label('Tampilkan juga yang selesai')->checkbox()->query(fn (Builder $query) => $query),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(3)
+            ->filtersFormColumns(['default' => 1, 'sm' => 2, 'lg' => 4])
+            ->deferFilters(false)
             ->recordActions([
                 ViewAction::make()->label(fn (DataUpdate $r) => $r->status === 'masuk' ? 'Periksa' : 'Lihat'),
                 self::kirimWa(),
