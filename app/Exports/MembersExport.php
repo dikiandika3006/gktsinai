@@ -139,24 +139,40 @@ class MembersExport
         if ($m->updated_at) {
             $s->setCellValue("K$r", ExcelDate::PHPToExcel($m->updated_at->copy()->timezone(config('app.timezone'))));
         }
-        $s->getStyle("K$r")->getNumberFormat()->setFormatCode('dd/mm/yyyy hh:mm');
-        $s->getStyle("K$r")->getFont()->getColor()->setRGB('555555');
-        $s->getStyle("G$r:H$r")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
-        $s->getStyle("A$r:K$r")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('BFBFBF');
-        $s->getStyle("A$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $s->getStyle("E$r:F$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     }
 
-    private function kolomCek(Worksheet $s, int $r, bool $isi): void
+    /** Gaya untuk satu blok baris sekaligus (jauh lebih cepat daripada per sel). */
+    private function gayaBlok(Worksheet $s, int $awal, int $akhir): void
     {
-        $s->getStyle("J$r")->getFont()->setBold(true);
-        $s->getStyle("J$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $s->getStyle("J$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($isi ? 'FFF8DC' : 'F2F2F2');
-        if ($isi) {
-            $v = $s->getCell("J$r")->getDataValidation();
-            $v->setType(DataValidation::TYPE_LIST)->setFormula1(self::CEK)->setShowDropDown(true)
-                ->setAllowBlank(true)->setShowErrorMessage(true)->setErrorTitle('Pilihan')->setError('Pilih ✔ Sudah atau ✘ Belum');
+        if ($akhir < $awal) {
+            return;
         }
+        $s->getStyle("A$awal:K$akhir")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('BFBFBF');
+        $s->getStyle("G$awal:H$akhir")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
+        $s->getStyle("K$awal:K$akhir")->getNumberFormat()->setFormatCode('dd/mm/yyyy hh:mm');
+        $s->getStyle("K$awal:K$akhir")->getFont()->getColor()->setRGB('555555');
+        $s->getStyle("A$awal:A$akhir")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $s->getStyle("E$awal:F$akhir")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $s->getStyle("J$awal:J$akhir")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+    }
+
+    /** Kolom J: abu-abu, kuning + pilihan ✔/✘ pada baris yang diisi (kepala keluarga / tanpa KK). */
+    private function kolomCek(Worksheet $s, int $awal, int $akhir, array $barisIsi): void
+    {
+        if ($akhir < $awal) {
+            return;
+        }
+        $s->getStyle("J$awal:J$akhir")->applyFromArray([
+            'font' => ['bold' => true],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F2F2F2']],
+        ]);
+        foreach ($barisIsi as $r) {
+            $s->getStyle("J$r")->getFill()->getStartColor()->setRGB('FFF8DC');
+        }
+        $v = new DataValidation;
+        $v->setType(DataValidation::TYPE_LIST)->setFormula1(self::CEK)->setShowDropDown(true)
+            ->setAllowBlank(true)->setShowErrorMessage(true)->setErrorTitle('Pilihan')->setError('Pilih ✔ Sudah atau ✘ Belum');
+        $s->setDataValidation("J$awal:J$akhir", $v);
     }
 
     /** @return array<int, int> baris kepala keluarga per indeks keluarga */
@@ -173,26 +189,30 @@ class MembersExport
             $barisKepala[$i] = $r;
             foreach ($k['anggota'] as $j => $m) {
                 $this->tulisOrang($s, $r, $m, $j === 0 ? $i + 1 : null, $k['kepala']);
-                if ($j === 0) {
-                    $s->getStyle("A$r:I$r")->getFont()->setBold(true);
-                    $s->getStyle("A$r:I$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E3EBF5');
-                    $s->getStyle("K$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E3EBF5');
-                }
-                $this->kolomCek($s, $r, $j === 0);
                 $r++;
             }
         }
+        $this->gayaBlok($s, 5, $r - 1);
+        foreach ($barisKepala as $h) {
+            $s->getStyle("A$h:K$h")->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E3EBF5']],
+            ]);
+        }
+        $this->kolomCek($s, 5, $r - 1, $barisKepala);
 
         if ($tanpaKk->isNotEmpty()) {
             $s->setCellValue("A$r", 'Belum memiliki ID KK (perlu diverifikasi)')->mergeCells("A$r:K$r");
             $s->getStyle("A$r")->getFont()->setBold(true);
             $s->getStyle("A$r:K$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
             $r++;
+            $awal = $r;
             foreach ($tanpaKk as $m) {
                 $this->tulisOrang($s, $r, $m, null);
-                $this->kolomCek($s, $r, true);
                 $r++;
             }
+            $this->gayaBlok($s, $awal, $r - 1);
+            $this->kolomCek($s, $awal, $r - 1, range($awal, $r - 1));
         }
 
         return $barisKepala;
@@ -209,9 +229,9 @@ class MembersExport
             $this->tulisOrang($s, $r, $k['kepala'], $i + 1, $k['kepala']);
             $src = "'".self::S_DATA."'!J".$barisKepala[$i];
             $s->setCellValue("J$r", "=IF($src=\"\",\"\",$src)");
-            $s->getStyle("J$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $r++;
         }
+        $this->gayaBlok($s, 5, $r - 1);
     }
 
     private function sheetCatatan(Worksheet $s, Collection $keluarga, Collection $tanpaKk, int $akhir): void
