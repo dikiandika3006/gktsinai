@@ -101,6 +101,14 @@ class DuplicateFinder
             DB::table('visits')->where('member_id', $hapus->id)->update(['member_id' => $simpan->id]);
             DB::table('guests')->where('converted_member_id', $hapus->id)->update(['converted_member_id' => $simpan->id]);
             DB::table('families')->where('head_member_id', $hapus->id)->update(['head_member_id' => $simpan->id]);
+            // Pelayanan, struktur organisasi, dan penanda nama keuangan ikut pindah (bukan hilang/terhapus).
+            foreach (['service_assignments', 'servant_aliases', 'org_positions', 'giver_aliases', 'transactions', 'offering_report_lines', 'tithe_members'] as $tabel) {
+                if (\Illuminate\Support\Facades\Schema::hasTable($tabel) && \Illuminate\Support\Facades\Schema::hasColumn($tabel, 'member_id')) {
+                    DB::table($tabel)->where('member_id', $hapus->id)->update(['member_id' => $simpan->id]);
+                }
+            }
+            $sudahPendamping = DB::table('visit_companions')->where('member_id', $simpan->id)->pluck('visit_id');
+            DB::table('visit_companions')->where('member_id', $hapus->id)->whereNotIn('visit_id', $sudahPendamping)->update(['member_id' => $simpan->id]);
 
             $sudahHadir = DB::table('attendances')->where('member_id', $simpan->id)->pluck('activity_session_id');
             DB::table('attendances')->where('member_id', $hapus->id)->whereNotIn('activity_session_id', $sudahHadir)->update(['member_id' => $simpan->id]);

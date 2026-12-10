@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\MemberResource;
-use Filament\Actions\DeleteAction;
+use App\Filament\Actions\HapusJemaatActions;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -15,7 +15,7 @@ class EditMember extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            HapusJemaatActions::hapus(),
         ];
     }
 }

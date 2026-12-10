@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members;
 
+use App\Filament\Actions\HapusJemaatActions;
 use App\Filament\Actions\KeluargaActions;
 use App\Filament\Resources\Families\FamilyResource;
 use App\Filament\Resources\Members\Pages\CreateMember;
@@ -329,6 +330,8 @@ class MemberResource extends Resource
                         ->url(fn (Member $r) => route('pdf.member', $r), true),
                     Action::make('kartu_qr')->label('Kartu QR')->icon(Heroicon::OutlinedQrCode)
                         ->url(fn (Member $r) => route('kartu.qr', ['ids' => $r->id]), true),
+                    HapusJemaatActions::gabungkan(),
+                    HapusJemaatActions::hapus(),
                 ]),
             ])
             ->toolbarActions([
