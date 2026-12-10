@@ -39,6 +39,13 @@ class Family extends Model
             $f->code ??= static::nextCode();
         });
 
+        // KK hanya boleh dihapus bila kosong (database juga menolak lewat foreign key RESTRICT).
+        static::deleting(function (Family $f) {
+            if ($alasan = $f->alasanTidakBisaDihapus()) {
+                throw new \DomainException($alasan);
+            }
+        });
+
         static::saving(function (Family $f) {
             if ($f->address !== null) {
                 $f->address = trim(preg_replace('/\s+/u', ' ', $f->address));
@@ -106,6 +113,24 @@ class Family extends Model
     public function dimutakhirkanOleh(): BelongsTo
     {
         return $this->belongsTo(User::class, 'dimutakhirkan_oleh');
+    }
+
+    /**
+     * Null bila KK boleh dihapus. KK hanya boleh dihapus bila tidak punya anggota sama sekali
+     * (termasuk yang pindah/meninggal) dan tidak punya riwayat visitasi.
+     */
+    public function alasanTidakBisaDihapus(): ?string
+    {
+        $anggota = $this->members()->count();
+        if ($anggota > 0) {
+            return "KK {$this->code} masih punya {$anggota} anggota (termasuk yang pindah/meninggal). Pindahkan dulu anggotanya ke KK lain.";
+        }
+        $visitasi = $this->visits()->count();
+        if ($visitasi > 0) {
+            return "KK {$this->code} punya {$visitasi} riwayat visitasi. Riwayat itu ikut terhapus bila KK dihapus, jadi KK tidak bisa dihapus.";
+        }
+
+        return null;
     }
 
     public function members(): HasMany

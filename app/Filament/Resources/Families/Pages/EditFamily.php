@@ -15,7 +15,7 @@ class EditFamily extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            FamilyResource::hapusAction(DeleteAction::make()),
         ];
     }
 }

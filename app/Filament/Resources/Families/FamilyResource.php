@@ -17,7 +17,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -157,6 +157,27 @@ class FamilyResource extends Resource
         ]);
     }
 
+    /**
+     * Tombol Hapus KK: hanya aktif bila KK kosong (tanpa anggota & riwayat visitasi). Alasan tampil di tooltip;
+     * model & database tetap menolak bila keadaan berubah di antara (validasi berlapis).
+     */
+    public static function hapusAction(DeleteAction $action): DeleteAction
+    {
+        return $action->label('Hapus KK')
+            ->visible(fn () => auth()->user()->peran('super_admin', 'sekretariat'))
+            ->disabled(fn (Family $record) => $record->alasanTidakBisaDihapus() !== null)
+            ->tooltip(fn (Family $record) => $record->alasanTidakBisaDihapus())
+            ->modalDescription(fn (Family $record) => "KK {$record->code} kosong dan akan dihapus permanen.")
+            ->using(function (Family $record, DeleteAction $action) {
+                try {
+                    return $record->delete();
+                } catch (\DomainException $e) {
+                    Notification::make()->danger()->title('KK tidak bisa dihapus')->body($e->getMessage())->send();
+                    $action->halt();
+                }
+            });
+    }
+
     public static function table(Table $table): Table
     {
         $kontak = auth()->user()?->lihatKontak();
@@ -264,7 +285,26 @@ class FamilyResource extends Resource
                             });
                             Notification::make()->success()->title("Wilayah {$n} KK diperbarui")->send();
                         }),
-                    DeleteBulkAction::make()->visible(fn () => auth()->user()->peran('super_admin', 'sekretariat')),
+                    // Hanya KK kosong (tanpa anggota & riwayat visitasi) yang dihapus; sisanya dilewati dengan alasan.
+                    BulkAction::make('hapus_kk_kosong')->label('Hapus KK kosong')->icon(Heroicon::OutlinedTrash)->color('danger')
+                        ->visible(fn () => auth()->user()->peran('super_admin', 'sekretariat'))
+                        ->requiresConfirmation()
+                        ->modalDescription('Hanya KK tanpa anggota (termasuk yang pindah/meninggal) dan tanpa riwayat visitasi yang dihapus. KK lain dilewati.')
+                        ->action(function (Collection $records) {
+                            $dihapus = 0;
+                            $dilewati = [];
+                            foreach ($records as $f) {
+                                try {
+                                    $f->delete();
+                                    $dihapus++;
+                                } catch (\DomainException $e) {
+                                    $dilewati[] = $e->getMessage();
+                                }
+                            }
+                            Notification::make()->title("{$dihapus} KK dihapus")
+                                ->body($dilewati ? count($dilewati).' KK dilewati: '.implode(' ', array_slice($dilewati, 0, 5)).(count($dilewati) > 5 ? ' …' : '') : null)
+                                ->{$dilewati ? 'warning' : 'success'}()->persistent($dilewati !== [])->send();
+                        }),
                 ]),
             ]);
     }
