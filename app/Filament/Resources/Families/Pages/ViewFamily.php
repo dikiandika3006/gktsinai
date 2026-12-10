@@ -8,6 +8,7 @@ use App\Filament\Resources\Families\FamilyResource;
 use App\Services\PemutakhiranService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
@@ -43,7 +44,7 @@ class ViewFamily extends ViewRecord
                     'record' => app(PemutakhiranService::class)->linkUntuk($this->record),
                 ]))),
             KeluargaActions::pecah()->after(fn () => $this->redirect(FamilyResource::getUrl('view', ['record' => $this->record]))),
-            ActionGroup::make([KeluargaActions::gabung()])->label('Lainnya')->button()->color('gray'),
+            ActionGroup::make([KeluargaActions::gabung(), FamilyResource::hapusAction(DeleteAction::make())])->label('Lainnya')->button()->color('gray'),
         ];
     }
 }
