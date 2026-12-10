@@ -28,9 +28,9 @@ class MembersExport
 
     private const S_KEPALA = 'Kepala Keluarga';
 
-    private const HEADER = ['No', 'Nama Lengkap', 'Hubungan dalam Keluarga', 'Alias', 'JK', 'Usia', 'Tgl Lahir', 'Tgl Pernikahan', 'No HP / WA', 'Check List Sudah Divisitasi'];
+    private const HEADER = ['No', 'Nama Lengkap', 'Hubungan dalam Keluarga', 'Alias', 'JK', 'Usia', 'Tgl Lahir', 'Tgl Pernikahan', 'No HP / WA', 'Check List Sudah Divisitasi', 'Terakhir Diperbarui'];
 
-    private const LEBAR = ['A' => 5, 'B' => 36, 'C' => 17, 'D' => 14, 'E' => 5, 'F' => 6, 'G' => 12, 'H' => 12, 'I' => 17, 'J' => 15];
+    private const LEBAR = ['A' => 5, 'B' => 36, 'C' => 17, 'D' => 14, 'E' => 5, 'F' => 6, 'G' => 12, 'H' => 12, 'I' => 17, 'J' => 15, 'K' => 17];
 
     private const NAVY = '1F3A5F';
 
@@ -92,15 +92,15 @@ class MembersExport
 
     private function judul(Worksheet $s, string $judul, string $ket): void
     {
-        $s->setCellValue('A1', $judul)->mergeCells('A1:J1');
+        $s->setCellValue('A1', $judul)->mergeCells('A1:K1');
         $s->getStyle('A1')->getFont()->setBold(true)->setSize(14)->getColor()->setRGB(self::NAVY);
-        $s->setCellValue('A2', $ket)->mergeCells('A2:J2');
+        $s->setCellValue('A2', $ket)->mergeCells('A2:K2');
         $s->getStyle('A2')->getFont()->setItalic(true)->getColor()->setRGB('555555');
         $s->getStyle('A2')->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
         $s->getRowDimension(2)->setRowHeight(40);
 
         $s->fromArray(self::HEADER, null, 'A4');
-        $s->getStyle('A4:J4')->applyFromArray([
+        $s->getStyle('A4:K4')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::NAVY]],
             'alignment' => ['wrapText' => true, 'vertical' => Alignment::VERTICAL_CENTER, 'horizontal' => Alignment::HORIZONTAL_CENTER],
@@ -136,8 +136,13 @@ class MembersExport
         if ($this->withContacts && $hp) {
             $s->setCellValueExplicit("I$r", $hp, DataType::TYPE_STRING);
         }
+        if ($m->updated_at) {
+            $s->setCellValue("K$r", ExcelDate::PHPToExcel($m->updated_at->copy()->timezone(config('app.timezone'))));
+        }
+        $s->getStyle("K$r")->getNumberFormat()->setFormatCode('dd/mm/yyyy hh:mm');
+        $s->getStyle("K$r")->getFont()->getColor()->setRGB('555555');
         $s->getStyle("G$r:H$r")->getNumberFormat()->setFormatCode('dd/mm/yyyy');
-        $s->getStyle("A$r:J$r")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('BFBFBF');
+        $s->getStyle("A$r:K$r")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('BFBFBF');
         $s->getStyle("A$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $s->getStyle("E$r:F$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     }
@@ -160,7 +165,7 @@ class MembersExport
         $this->judul($s, 'Data Jemaat '.config('sij.church_name').' per Keluarga (Urut A-Z Kepala Keluarga)',
             'Sumber: Sistem Informasi Jemaat, diunduh '.now()->translatedFormat('d F Y H:i').'. '
             .'Baris tebal berwarna = kepala keluarga (urut A-Z), di bawahnya anggota keluarga. JK: L = Laki-laki, P = Perempuan. '
-            .'Kolom J (kuning) diisi pada baris kepala keluarga: pilih ✔ Sudah atau ✘ Belum setelah visitasi.');
+            .'Kolom J (kuning) diisi pada baris kepala keluarga: pilih ✔ Sudah atau ✘ Belum setelah visitasi. Kolom K = kapan data orang tersebut terakhir diperbarui di sistem.');
 
         $r = 5;
         $barisKepala = [];
@@ -171,6 +176,7 @@ class MembersExport
                 if ($j === 0) {
                     $s->getStyle("A$r:I$r")->getFont()->setBold(true);
                     $s->getStyle("A$r:I$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E3EBF5');
+                    $s->getStyle("K$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E3EBF5');
                 }
                 $this->kolomCek($s, $r, $j === 0);
                 $r++;
@@ -178,9 +184,9 @@ class MembersExport
         }
 
         if ($tanpaKk->isNotEmpty()) {
-            $s->setCellValue("A$r", 'Belum memiliki ID KK (perlu diverifikasi)')->mergeCells("A$r:J$r");
+            $s->setCellValue("A$r", 'Belum memiliki ID KK (perlu diverifikasi)')->mergeCells("A$r:K$r");
             $s->getStyle("A$r")->getFont()->setBold(true);
-            $s->getStyle("A$r:J$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
+            $s->getStyle("A$r:K$r")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
             $r++;
             foreach ($tanpaKk as $m) {
                 $this->tulisOrang($s, $r, $m, null);
@@ -273,7 +279,7 @@ class MembersExport
     private function sheetLengkap(Worksheet $s): void
     {
         $h = ['Kode', 'No Induk', 'Nama', 'Alias', 'Kelamin', 'Tanggal Lahir', 'Umur', 'ID KK', 'Hubungan', 'Wilayah',
-            'Status Keanggotaan', 'Status Keaktifan', 'Tgl Pernikahan', 'Komisi'];
+            'Status Keanggotaan', 'Status Keaktifan', 'Tgl Pernikahan', 'Komisi', 'Terakhir Diperbarui'];
         if ($this->withContacts) {
             array_push($h, 'No. HP', 'Alamat');
         }
@@ -288,6 +294,7 @@ class MembersExport
                 Opsi::label(Opsi::HUBUNGAN, $m->family_relation), $m->family?->region?->name,
                 Opsi::label(Opsi::KEANGGOTAAN, $m->membership_status), Opsi::label(Opsi::KEAKTIFAN, $m->activity_status),
                 $m->marriage_date?->format('d/m/Y'), $m->commissions->pluck('name')->join(', '),
+                $m->updated_at?->timezone(config('app.timezone'))->format('d/m/Y H:i'),
             ];
             if ($this->withContacts) {
                 array_push($row, $m->phone ?? $m->family?->phone, $m->family?->address);
