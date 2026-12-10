@@ -27,6 +27,16 @@ class Opsi
         'meninggal' => 'Meninggal',
     ];
 
+    /** Label pendek untuk badge di tabel (label lengkap di tooltip). */
+    public const KEANGGOTAAN_SINGKAT = [
+        'sidi' => 'Sidi',
+        'baptis' => 'Baptis',
+        'anggota' => 'Anggota ⚠',
+        'simpatisan' => 'Simpatisan',
+        'keluar' => 'Keluar',
+        'meninggal' => 'Meninggal',
+    ];
+
     /** Status keanggotaan yang dihitung sebagai anggota resmi. */
     public const ANGGOTA_RESMI = ['sidi', 'baptis', 'anggota'];
 

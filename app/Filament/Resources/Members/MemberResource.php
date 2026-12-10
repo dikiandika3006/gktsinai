@@ -25,7 +25,6 @@ use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -40,7 +39,6 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -219,8 +217,9 @@ class MemberResource extends Resource
                         : 'Belum masuk KK')
                     ->getDescriptionFromRecordUsing(fn (Member $r) => $r->family?->region?->name)
                     // Urut nama kepala keluarga, sama seperti daftar KK di aplikasi Android.
+                    // "Belum masuk KK" di paling bawah.
                     ->orderQueryUsing(fn (Builder $query, string $direction) => $query->orderByRaw(
-                        '(SELECT h.name FROM families f JOIN members h ON h.id = f.head_member_id WHERE f.id = members.family_id) '
+                        'members.family_id IS NULL, (SELECT h.name FROM families f JOIN members h ON h.id = f.head_member_id WHERE f.id = members.family_id) '
                         .($direction === 'desc' ? 'DESC' : 'ASC').', members.family_id'
                     ))
                     ->collapsible(),
@@ -233,33 +232,38 @@ class MemberResource extends Resource
                 TextColumn::make('name')->label('Nama')->sortable()->searchable(['name', 'alias'])
                     ->description(fn (Member $r) => $r->alias),
                 TextColumn::make('gender')->label('L/P')->toggleable()->visibleFrom('md'),
-                TextColumn::make('age')->label('Umur')
+                TextColumn::make('age')->label('Umur')->placeholder('-')
+                    ->formatStateUsing(fn ($state) => (int) $state === 0 ? '< 1 th' : $state)
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy('birth_date', $direction === 'asc' ? 'desc' : 'asc')),
                 TextColumn::make('birth_date')->label('Tgl lahir')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
+                // KK & wilayah sudah tertulis di judul kelompok, jadi hanya tampil bila tidak dikelompokkan per keluarga.
                 TextColumn::make('family.code')->label('KK')->sortable()->searchable()->visibleFrom('md')
-                    ->description(fn (Member $r) => ! $ubah && $r->family_relation ? Opsi::label(Opsi::HUBUNGAN, $r->family_relation) : null)
+                    ->hidden(fn ($livewire) => self::perKeluarga($livewire))
                     ->url(fn (Member $r) => $r->family_id ? FamilyResource::getUrl('view', ['record' => $r->family_id]) : null)
                     ->color('primary'),
-                // Pengelola jemaat bisa mengubah hubungan & keaktifan langsung di tabel.
-                SelectColumn::make('family_relation')->label('Hubungan')->options(Opsi::HUBUNGAN)
-                    ->visible($ubah)->toggleable()->selectablePlaceholder(false)->visibleFrom('md')
-                    ->disabled(fn (Member $r) => ! $ubah || ! $r->family_id)
-                    // Dipilih "Kepala Keluarga": jadikan kepala KK (kepala lama otomatis jadi "Lainnya").
-                    ->afterStateUpdated(fn (Member $r, $state) => $state === 'kepala' && $r->family
-                        ? $r->family->update(['head_member_id' => $r->id]) : null),
-                TextColumn::make('family.region.name')->label('Wilayah')->toggleable()->visibleFrom('lg'),
+                // Teks biasa; pengelola jemaat klik untuk mengubah (pilihan kecil muncul).
+                TextColumn::make('family_relation')->label('Hubungan')->placeholder('-')->toggleable()->visibleFrom('md')
+                    ->formatStateUsing(fn ($state) => Opsi::label(Opsi::HUBUNGAN, $state))
+                    ->color(fn (Member $r) => $r->family_relation === 'kepala' ? 'primary' : null)
+                    ->weight(fn (Member $r) => $r->family_relation === 'kepala' ? 'medium' : null)
+                    ->tooltip($ubah ? 'Klik untuk mengubah' : null)
+                    ->action($ubah ? self::ubahDiTabel('ubah_hubungan', 'family_relation', 'Hubungan dalam keluarga', Opsi::HUBUNGAN) : null),
+                TextColumn::make('family.region.name')->label('Wilayah')->toggleable()->visibleFrom('lg')
+                    ->hidden(fn ($livewire) => self::perKeluarga($livewire)),
                 TextColumn::make('membership_status')->label('Keanggotaan')->badge()
-                    ->formatStateUsing(fn ($state) => Opsi::label(Opsi::KEANGGOTAAN, $state))
+                    ->formatStateUsing(fn ($state) => Opsi::KEANGGOTAAN_SINGKAT[$state] ?? Opsi::label(Opsi::KEANGGOTAAN, $state))
+                    ->tooltip(fn ($state) => Opsi::label(Opsi::KEANGGOTAAN, $state))
                     ->color(fn ($state) => match ($state) {
-                        'sidi', 'baptis', 'anggota' => 'primary',
+                        'sidi', 'baptis' => 'primary',
+                        'anggota' => 'warning',
                         'simpatisan' => 'info',
                         default => 'gray',
                     }),
-                TextColumn::make('activity_status')->label('Keaktifan')->badge()->visible(! $ubah)
+                TextColumn::make('activity_status')->label('Keaktifan')->badge()
                     ->formatStateUsing(fn ($state) => Opsi::label(Opsi::KEAKTIFAN, $state))
-                    ->color(fn ($state) => $state === 'aktif' ? 'success' : 'warning'),
-                SelectColumn::make('activity_status')->label('Keaktifan')->options(Opsi::KEAKTIFAN)
-                    ->visible($ubah)->disabled(! $ubah)->selectablePlaceholder(false)->visibleFrom('md'),
+                    ->color(fn ($state) => $state === 'aktif' ? 'success' : 'warning')
+                    ->tooltip($ubah ? 'Klik untuk mengubah' : null)
+                    ->action($ubah ? self::ubahDiTabel('ubah_keaktifan', 'activity_status', 'Keaktifan', Opsi::KEAKTIFAN) : null),
                 TextColumn::make('phone')->label('HP')->visible($kontak)->toggleable()->visibleFrom('lg'),
                 TextColumn::make('commissions.name')->label('Komisi')->badge()->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -314,11 +318,12 @@ class MemberResource extends Resource
                     ->query(fn (Builder $query) => $query->whereIn('membership_status', Opsi::MASIH_TERCATAT))->toggle(),
             ])
             ->filtersFormColumns(2)
+            // Klik baris membuka detail jemaat; aksi lain di menu titik tiga.
+            ->recordUrl(fn (Member $r) => static::getUrl('view', ['record' => $r]))
             ->recordActions([
-                ViewAction::make(),
-                KeluargaActions::lihatKeluarga(),
-                EditAction::make(),
                 ActionGroup::make([
+                    EditAction::make(),
+                    KeluargaActions::lihatKeluarga(),
                     KeluargaActions::pindah(),
                     KeluargaActions::jadikanKepala(),
                     Action::make('pdf')->label('Buku induk')->icon(Heroicon::OutlinedDocumentText)
@@ -326,16 +331,6 @@ class MemberResource extends Resource
                     Action::make('kartu_qr')->label('Kartu QR')->icon(Heroicon::OutlinedQrCode)
                         ->url(fn (Member $r) => route('kartu.qr', ['ids' => $r->id]), true),
                 ]),
-            ])
-            ->headerActions([
-                Action::make('export')->label('Ekspor Excel')->icon(Heroicon::OutlinedArrowDownTray)
-                    ->visible(fn () => auth()->user()->lihatSemuaJemaat())
-                    ->action(function ($livewire) {
-                        $query = $livewire->getFilteredTableQuery()->with(['family.region', 'commissions']);
-
-                        return Excel::download(new MembersExport($query->get(), auth()->user()->eksporKontak()),
-                            'data-jemaat-'.now()->format('Ymd-His').'.xlsx');
-                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -363,6 +358,30 @@ class MemberResource extends Resource
                         ->visible(fn () => auth()->user()->peran('super_admin', 'sekretariat')),
                 ]),
             ]);
+    }
+
+    /** Tabel sedang dikelompokkan per keluarga? */
+    public static function perKeluarga($livewire): bool
+    {
+        return $livewire && method_exists($livewire, 'getTableGrouping') && $livewire->getTableGrouping()?->getId() === 'family_id';
+    }
+
+    /** Aksi klik-untuk-ubah satu kolom (hubungan / keaktifan) langsung dari tabel. */
+    public static function ubahDiTabel(string $nama, string $kolom, string $label, array $opsi): Action
+    {
+        return Action::make($nama)->modalHeading(fn (Member $record) => $label.': '.$record->name)
+            ->modalWidth('sm')->modalSubmitActionLabel('Simpan')
+            ->visible(fn () => (bool) auth()->user()?->kelolaJemaat())
+            ->disabled(fn (Member $record) => $kolom === 'family_relation' && ! $record->family_id)
+            ->fillForm(fn (Member $record) => [$kolom => $record->{$kolom}])
+            ->schema([Select::make($kolom)->hiddenLabel()->options($opsi)->required()->native(false)])
+            ->action(function (Member $record, array $data) use ($kolom) {
+                $record->update([$kolom => $data[$kolom]]);
+                // Dipilih "Kepala Keluarga": jadikan kepala KK (kepala lama otomatis jadi "Lainnya").
+                if ($kolom === 'family_relation' && $data[$kolom] === 'kepala' && $record->family) {
+                    $record->family->update(['head_member_id' => $record->id]);
+                }
+            });
     }
 
     public static function getRelations(): array
