@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Members;
 
-use App\Exports\MembersExport;
 use App\Filament\Actions\KeluargaActions;
 use App\Filament\Resources\Families\FamilyResource;
 use App\Filament\Resources\Members\Pages\CreateMember;
