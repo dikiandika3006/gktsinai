@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Filament\Actions\Testing\TestAction;
 use App\Filament\Resources\Families\Pages\CreateFamily;
 use App\Filament\Resources\Families\Pages\ViewFamily;
 use App\Filament\Resources\Guests\Pages\CreateGuest;
@@ -98,13 +99,13 @@ class InputCepatTest extends TestCase
         $baru = $kk->members()->tercatat()->whereKeyNot($lama)->firstOrFail();
 
         Livewire::test(ListMembers::class)
-            ->call('updateTableColumnState', 'family_relation', (string) $baru->id, 'kepala');
+            ->callAction(TestAction::make('ubah_hubungan')->table($baru), ['family_relation' => 'kepala']);
 
         $this->assertSame($baru->id, $kk->fresh()->head_member_id);
         $this->assertSame('lainnya', Member::find($lama)->family_relation);
 
         Livewire::test(ListMembers::class)
-            ->call('updateTableColumnState', 'activity_status', (string) $baru->id, 'pasif');
+            ->callAction(TestAction::make('ubah_keaktifan')->table($baru), ['activity_status' => 'pasif']);
         $this->assertSame('pasif', $baru->fresh()->activity_status);
     }
 
@@ -131,7 +132,7 @@ class InputCepatTest extends TestCase
         $m = Member::tercatat()->firstOrFail();
         $awal = $m->activity_status;
         try {
-            Livewire::test(ListMembers::class)->call('updateTableColumnState', 'activity_status', (string) $m->id, $awal === 'aktif' ? 'pasif' : 'aktif');
+            Livewire::test(ListMembers::class)->callAction(TestAction::make('ubah_keaktifan')->table($m), ['activity_status' => $awal === 'aktif' ? 'pasif' : 'aktif']);
         } catch (\Throwable) {
         }
         $this->assertSame($awal, $m->fresh()->activity_status);

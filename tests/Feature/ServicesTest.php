@@ -154,7 +154,7 @@ class ServicesTest extends TestCase
             ->filterTable('kelengkapan', 'tanpa_sakramen')->assertSuccessful()
             ->filterTable('region', [Region::first()->id, 'none'])->assertSuccessful()
             ->searchTable('a')->assertSuccessful()
-            ->callTableAction('export')->assertSuccessful();
+            ->callAction('export')->assertSuccessful();
         Livewire::test(ListGuests::class)->assertSuccessful()->filterTable('terlambat')->assertSuccessful();
     }
 }
