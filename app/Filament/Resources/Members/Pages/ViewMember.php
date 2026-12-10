@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Pages;
 
+use App\Filament\Actions\HapusJemaatActions;
 use App\Filament\Actions\KeluargaActions;
 use App\Filament\Resources\Families\FamilyResource;
 use App\Filament\Resources\Members\MemberResource;
@@ -42,6 +43,11 @@ class ViewMember extends ViewRecord
                 KeluargaActions::pindah()->after(fn () => $this->muatUlang()),
                 KeluargaActions::jadikanKepala()->after(fn () => $this->muatUlang()),
             ])->label('Keluarga')->button()->color('gray'),
+            ActionGroup::make([
+                HapusJemaatActions::gabungkan(),
+                HapusJemaatActions::hapus(),
+            ])->label('Lainnya')->button()->color('gray')
+                ->visible(fn () => auth()->user()->peran('super_admin', 'sekretariat')),
         ];
     }
 

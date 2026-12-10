@@ -790,6 +790,7 @@ class ComposerStaticInit59df785bef77bca5cf62664d0301f1e1
         'App\\Console\\Commands\\KeuanganImporDariGkt' => __DIR__ . '/../..' . '/app/Console/Commands/KeuanganImporDariGkt.php',
         'App\\Exports\\ArrayExport' => __DIR__ . '/../..' . '/app/Exports/ArrayExport.php',
         'App\\Exports\\MembersExport' => __DIR__ . '/../..' . '/app/Exports/MembersExport.php',
+        'App\\Filament\\Actions\\HapusJemaatActions' => __DIR__ . '/../..' . '/app/Filament/Actions/HapusJemaatActions.php',
         'App\\Filament\\Actions\\KeluargaActions' => __DIR__ . '/../..' . '/app/Filament/Actions/KeluargaActions.php',
         'App\\Filament\\Pages\\Auth\\EditProfile' => __DIR__ . '/../..' . '/app/Filament/Pages/Auth/EditProfile.php',
         'App\\Filament\\Pages\\Auth\\GantiPassword' => __DIR__ . '/../..' . '/app/Filament/Pages/Auth/GantiPassword.php',

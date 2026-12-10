@@ -18,6 +18,7 @@ return array(
     'App\\Console\\Commands\\KeuanganImporDariGkt' => $baseDir . '/app/Console/Commands/KeuanganImporDariGkt.php',
     'App\\Exports\\ArrayExport' => $baseDir . '/app/Exports/ArrayExport.php',
     'App\\Exports\\MembersExport' => $baseDir . '/app/Exports/MembersExport.php',
+    'App\\Filament\\Actions\\HapusJemaatActions' => $baseDir . '/app/Filament/Actions/HapusJemaatActions.php',
     'App\\Filament\\Actions\\KeluargaActions' => $baseDir . '/app/Filament/Actions/KeluargaActions.php',
     'App\\Filament\\Pages\\Auth\\EditProfile' => $baseDir . '/app/Filament/Pages/Auth/EditProfile.php',
     'App\\Filament\\Pages\\Auth\\GantiPassword' => $baseDir . '/app/Filament/Pages/Auth/GantiPassword.php',
