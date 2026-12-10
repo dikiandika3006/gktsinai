@@ -45,6 +45,9 @@ log "Deploy $CURRENT dimulai ($($PHP_BIN -r 'echo PHP_VERSION;'))"
 {
     $PHP_BIN artisan migrate --no-ansi --force --no-interaction
     $PHP_BIN artisan optimize:clear --no-ansi
+    # Bangun ulang cache (config, route, view, event, komponen & ikon Filament) agar halaman cepat.
+    $PHP_BIN artisan optimize --no-ansi
+    $PHP_BIN artisan filament:optimize --no-ansi
 } >> "$LOG" 2>&1 || { log "GAGAL: lihat pesan di atas."; exit 1; }
 
 echo "$CURRENT" > storage/app/.last_deployed

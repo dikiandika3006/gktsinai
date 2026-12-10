@@ -3,6 +3,9 @@
 return [
     // Nama gereja untuk kop laporan.
     'church_name' => env('SIJ_CHURCH_NAME', 'GKT Jemaat Sinai Batu'),
+
+    // Disk salinan backup harian (opsional), mis. s3.
+    'backup_disk' => env('BACKUP_DISK'),
     'church_city' => env('SIJ_CHURCH_CITY', 'Batu, Jawa Timur'),
 
     // Geocoding (DJ-14). driver: nominatim | google

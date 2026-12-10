@@ -101,7 +101,7 @@ Artisan::command('sij:backup', function (\App\Services\DatabaseBackupService $ba
         return 1;
     }
     $file = $backups->path($name);
-    if ($disk = env('BACKUP_DISK')) {
+    if ($disk = config('sij.backup_disk')) {
         Storage::disk($disk)->put('sij-backups/'.$name, fopen($file, 'r'));
     }
     foreach ($backups->list() as $b) {
